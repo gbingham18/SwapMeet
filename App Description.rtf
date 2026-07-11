@@ -1,0 +1,89 @@
+{\rtf1\ansi\ansicpg1252\cocoartf2822
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica;}
+{\colortbl;\red255\green255\blue255;\red0\green0\blue0;}
+{\*\expandedcolortbl;;\cssrgb\c0\c0\c0;}
+\margl1440\margr1440\vieww11520\viewh8400\viewkind0
+\deftab720
+\pard\pardeftab720\sl278\slmult1\sa160\partightenfactor0
+
+\f0\fs24 \cf2 Hi Michael,\
+Quick update and a couple of next steps.\
+I've set up the Google Play Console account, where I plan to stand up a beta build and iterate feature by feature so you can see the progress.  \
+There is a verification step that involves signing in on an Android device in order to ensure that developers have access to an Android device for testing. I do not have an android, so we may need to find a time to meet where I can log into the account on your device and get that squared away. I\'92ll be able to get started on writing the app before we do this, but will not be able to push the test app to google play. \
+For writing the app, I want to start with the user-facing experience and get it feeling right. For this first phase, I will probably keep the sign-in flow minimalist. It will create a lightweight account that is just enough to identify a user and tie their listings, trades, and messages to them. Here are the areas I\'92ll be focusing on first.\
+	Profile view \'97 the user's point of contact, rating, and current subscription plan.\
+	Browse listings \'97 the discovery feed: scrollable cards showing the main photo, title, location, and rating, plus the bottom navigation.\
+	View listing detail \'97 the full item page: photo carousel, condition, rating, trade count and views, description, what the owner is looking to trade for, and location.\
+	Trade flow / messaging \'97 proposing a trade by bundling one or more items (plus an optional photo of something not listed), the incoming / outgoing / archive inbox with accept / decline / counter, and the chat that opens once an offer is accepted.\
+	Searchability \'97 keyword search, category filter, and the location filter.\
+After the experience is in good shape, we'll move on to the underlying app foundation:\
+	User authentication \'97 the full, secure login that replaces the minimal sign-in.\
+	Onboarding / account management \'97 profile editing, and account settings.\
+	Payment processing \'97 Google Play billing integration.\
+	Subscription tiers \'97 the paid plans and what each one unlocks.\
+\
+One thing we\'92ll need to think about is how do we know when a trade is complete? The flow currently ends when messaging starts, but there's no clear "the trade happened" step. Maybe the trade could have a \'93Pending\'94 state once both user a and b have accepted and are in the messaging phase. And then the users can \'93Complete\'94 the trade on the app if the trade goes smoothly, or abandon the trade if one or both of them changes their minds. What are your thoughts here?\
+\
+Thanks, \
+Grant Bingham\
+\
+\
+Original Description\
+\
+\
+\'95 Open page\
+-User can see the discovery page scroll up and down search and use location filter, and click on item for trade, but they cannot trade until they open account.\
+- Bottom of page 4 button phone (discovery, my items, current trades, profile). \
+- Top of page (search items, Location, Category). \
+\
+ \'95 Discovery card listing\
+- Main photo, title for item, item location, and (users rating in the top right corner).\
+\
+\'95 Inside listing\
+-More photos scroll left/right \
+-title of item\
+-quality of item condition scale (fair, good, very good, new)\
+-user rating, number of trades, and item views.\
+-description for item.\
+-items user is interested in trading for.\
+-location for item.\
+-propose trade button forced on screen at bottom of listing\
+\
+\'95 My items\
+-list of my items with new post, edit, and delete button.\
+\
+\'95 Trades (Works like a email layout)\
+-incoming, outgoing, Archive tab\
+-incoming shows decline or accept offer button\
+-outgoing users have a delete message if recipient never responds.\
+- Archive trades that can be saved or deleted.\
+\
+\'95 Profile\uc0\u8232 - typical profile requirements\
+-point of contact\
+-user rating\
+-subscription plan\
+\
+\'95 Trade button\
+-user A clicks trade button, they can submit one or many items to trade, they can also have a photo upload of a item they don\'92t wish to list on the discovery page.\
+-user B gets notification they can accept/decline/Counter. Accept offer go right to messaging. Decline will send back to user A and no messaging deal is done. Counter offer sent from user B will have a message tag (for what else user B wants) attached along with accept or decline for user A. When either user Accepts the offer. Messaging will start between users to complete the trade. \
+\'95 Location Filter\
+-user can have anywhere search. (search for specific item or all items that have been uploaded). \
+-user can use the radius search for the town they are in. 5,10,100. mile radius search\
+-pull down tab that shows all locations that users have downloaded this app. (So user can pick a city, and from that city use the radius filter to search area size they want).\
+\'95 Item Filter\
+-users can have all item. \
+-users can have a search bar for specific items \
+-users can have a category filter (books, bike, cars, equipment etc\'85 copy Marketplace category filter. (If I only wanted to look at items in automotive category).\
+\
+\
+\
+\
+\
+ \
+\
+\
+\
+   \
+\
+\
+}

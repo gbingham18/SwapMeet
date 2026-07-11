@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp"
+    android:height="240dp"
+    android:viewportWidth="240"
+    android:viewportHeight="240">
+    <!-- Background -->
+    <path
+        android:fillColor="#EEEEEE"
+        android:pathData="M0,0h240v240h-240z" />
+    <!-- Image icon (landscape photo symbol) -->
+    <path
+        android:fillColor="#BDBDBD"
+        android:pathData="M76,80h88c4.4,0 8,3.6 8,8v64c0,4.4 -3.6,8 -8,8h-88c-4.4,0 -8,-3.6 -8,-8v-64c0,-4.4 3.6,-8 8,-8z" />
+    <!-- Mountain shape -->
+    <path
+        android:fillColor="#EEEEEE"
+        android:pathData="M84,148l24,-32 16,20 24,-30 24,42z" />
+    <!-- Sun circle -->
+    <path
+        android:fillColor="#EEEEEE"
+        android:pathData="M148,100a8,8 0,1 1,-16 0a8,8 0,1 1,16 0" />
+</vector>
