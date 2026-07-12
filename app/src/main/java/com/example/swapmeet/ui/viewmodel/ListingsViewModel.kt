@@ -2,7 +2,7 @@ package com.example.swapmeet.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.swapmeet.data.InMemoryListingsRepository
+import com.example.swapmeet.data.FirestoreListingsRepository
 import com.example.swapmeet.data.ListingsRepository
 import com.example.swapmeet.model.Listing
 import kotlinx.coroutines.flow.SharingStarted
@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class ListingsViewModel(
-    private val repository: ListingsRepository = InMemoryListingsRepository(),
+    private val repository: ListingsRepository = FirestoreListingsRepository(),
 ) : ViewModel() {
 
     val listings: StateFlow<List<Listing>> = repository.getUserListings()

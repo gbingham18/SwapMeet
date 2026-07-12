@@ -2,7 +2,7 @@ package com.example.swapmeet.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.swapmeet.data.InMemoryListingsRepository
+import com.example.swapmeet.data.FirestoreListingsRepository
 import com.example.swapmeet.data.ListingsRepository
 import com.example.swapmeet.model.Category
 import com.example.swapmeet.model.Listing
@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
 class BrowseViewModel(
-    private val repository: ListingsRepository = InMemoryListingsRepository(),
+    private val repository: ListingsRepository = FirestoreListingsRepository(),
 ) : ViewModel() {
 
     private val allListings: StateFlow<List<Listing>> = repository.getBrowseListings()

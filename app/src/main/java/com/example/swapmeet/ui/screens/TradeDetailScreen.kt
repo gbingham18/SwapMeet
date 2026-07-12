@@ -67,8 +67,8 @@ fun TradeDetailScreen(
     onAbandon: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenChat: (() -> Unit)? = null,
+    currentUserId: String = com.example.swapmeet.data.UserSession.currentUserId,
 ) {
-    val currentUserId = com.example.swapmeet.data.UserSession.currentUserId
     val isRecipient = trade.recipientId == currentUserId
 
     var showCompleteDialog by remember { mutableStateOf(false) }
@@ -421,6 +421,7 @@ fun TradeDetailPendingPreview() {
             onDecline = {},
             onComplete = {},
             onAbandon = {},
+            currentUserId = "user1",
         )
     }
 }
@@ -480,6 +481,7 @@ fun TradeDetailAcceptedPreview() {
             onComplete = {},
             onAbandon = {},
             onOpenChat = {},
+            currentUserId = "user1",
         )
     }
 }

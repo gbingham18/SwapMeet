@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "217787498709",
+    "project_id": "swapmeet-47754",
+    "storage_bucket": "swapmeet-47754.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:217787498709:android:754b10eb1aad92f62ee25c",
+        "android_client_info": {
+          "package_name": "com.example.swapmeet"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "217787498709-00rm8n1q84veh0890s6t6216ar0d62aa.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB4YjbhDA32nOpYXw0Gr8QOnxrulpP7h0k"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "217787498709-00rm8n1q84veh0890s6t6216ar0d62aa.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

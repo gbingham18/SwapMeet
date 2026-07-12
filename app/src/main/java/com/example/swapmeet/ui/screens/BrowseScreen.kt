@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.swapmeet.data.InMemoryListingsRepository
 import com.example.swapmeet.model.Category
 import com.example.swapmeet.ui.theme.SwapMeetTheme
 import com.example.swapmeet.ui.viewmodel.BrowseViewModel
@@ -170,6 +171,8 @@ fun BrowseScreen(
 @Composable
 fun BrowseScreenPreview() {
     SwapMeetTheme {
-        BrowseScreen()
+        BrowseScreen(
+            viewModel = BrowseViewModel(InMemoryListingsRepository()),
+        )
     }
 }

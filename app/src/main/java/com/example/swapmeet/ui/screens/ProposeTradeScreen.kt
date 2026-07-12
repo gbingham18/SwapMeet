@@ -59,6 +59,7 @@ import com.example.swapmeet.model.Listing
 import com.example.swapmeet.model.Trade
 import com.example.swapmeet.model.TradeItem
 import com.example.swapmeet.model.TradeStatus
+import com.example.swapmeet.data.InMemoryListingsRepository
 import com.example.swapmeet.data.UserSession
 import com.example.swapmeet.ui.theme.SwapMeetTheme
 import com.example.swapmeet.ui.viewmodel.ListingsViewModel
@@ -354,6 +355,7 @@ private fun SelectableListingCard(
 fun ProposeTradeScreenPreview() {
     SwapMeetTheme {
         ProposeTradeScreen(
+            listingsViewModel = ListingsViewModel(InMemoryListingsRepository()),
             targetListing = Listing(
                 id = "b1",
                 ownerId = "user2",

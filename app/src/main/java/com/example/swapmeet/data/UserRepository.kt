@@ -1,56 +1,103 @@
 package com.example.swapmeet.data
 
-import android.content.Context
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import com.example.swapmeet.model.User
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
-val Context.userDataStore: DataStore<Preferences> by preferencesDataStore(name = "user_prefs")
+class UserRepository {
 
-class UserRepository(private val dataStore: DataStore<Preferences>) {
+    private val auth = FirebaseAuth.getInstance()
+    private val usersCollection = FirebaseFirestore.getInstance().collection("users")
 
-    private val USER_ID = stringPreferencesKey("user_id")
-    private val USER_NAME = stringPreferencesKey("user_name")
-    private val USER_EMAIL = stringPreferencesKey("user_email")
-    private val USER_PHONE = stringPreferencesKey("user_phone")
+    private val _authState = MutableStateFlow<AuthState>(AuthState.Loading)
+    val authState: StateFlow<AuthState> = _authState
 
-    val userFlow: Flow<User?> = dataStore.data.map { prefs ->
-        val id = prefs[USER_ID] ?: return@map null
-        val name = prefs[USER_NAME] ?: return@map null
-        val email = prefs[USER_EMAIL] ?: return@map null
-        User(
-            id = id,
-            name = name,
-            email = email,
-            phone = prefs[USER_PHONE] ?: "",
-        )
+    init {
+        auth.addAuthStateListener { firebaseAuth ->
+            val firebaseUser = firebaseAuth.currentUser
+            if (firebaseUser == null) {
+                _authState.value = AuthState.SignedOut
+            } else {
+                usersCollection.document(firebaseUser.uid).get()
+                    .addOnSuccessListener { doc ->
+                        val user = User(
+                            id = firebaseUser.uid,
+                            name = doc.getString("name") ?: "",
+                            email = firebaseUser.email ?: "",
+                            phone = doc.getString("phone") ?: "",
+                            rating = doc.getDouble("rating")?.toFloat() ?: 0f,
+                            totalRatings = doc.getLong("totalRatings")?.toInt() ?: 0,
+                        )
+                        _authState.value = AuthState.SignedIn(user)
+                    }
+                    .addOnFailureListener {
+                        _authState.value = AuthState.SignedOut
+                    }
+            }
+        }
     }
 
-    suspend fun signIn(name: String, email: String, phone: String): User {
-        val id = java.util.UUID.randomUUID().toString()
-        dataStore.edit { prefs ->
-            prefs[USER_ID] = id
-            prefs[USER_NAME] = name
-            prefs[USER_EMAIL] = email
-            prefs[USER_PHONE] = phone
+    suspend fun signUp(name: String, email: String, phone: String, password: String): Result<User> {
+        return try {
+            val result = auth.createUserWithEmailAndPassword(email, password).await()
+            val uid = result.user?.uid ?: throw Exception("Sign up failed")
+            val user = User(id = uid, name = name, email = email, phone = phone)
+            usersCollection.document(uid).set(
+                hashMapOf(
+                    "name" to name,
+                    "email" to email,
+                    "phone" to phone,
+                    "rating" to 0f,
+                    "totalRatings" to 0,
+                )
+            ).await()
+            _authState.value = AuthState.SignedIn(user)
+            Result.success(user)
+        } catch (e: Exception) {
+            Result.failure(e)
         }
-        return User(id = id, name = name, email = email, phone = phone)
+    }
+
+    suspend fun signIn(email: String, password: String): Result<User> {
+        return try {
+            val result = auth.signInWithEmailAndPassword(email, password).await()
+            val uid = result.user?.uid ?: throw Exception("Sign in failed")
+            val doc = usersCollection.document(uid).get().await()
+            val user = User(
+                id = uid,
+                name = doc.getString("name") ?: "",
+                email = email,
+                phone = doc.getString("phone") ?: "",
+                rating = doc.getDouble("rating")?.toFloat() ?: 0f,
+                totalRatings = doc.getLong("totalRatings")?.toInt() ?: 0,
+            )
+            _authState.value = AuthState.SignedIn(user)
+            Result.success(user)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 
     suspend fun updateProfile(name: String, email: String, phone: String) {
-        dataStore.edit { prefs ->
-            prefs[USER_NAME] = name
-            prefs[USER_EMAIL] = email
-            prefs[USER_PHONE] = phone
+        val uid = auth.currentUser?.uid ?: return
+        usersCollection.document(uid).update(
+            mapOf<String, Any>(
+                "name" to name,
+                "email" to email,
+                "phone" to phone,
+            )
+        ).await()
+        val current = _authState.value
+        if (current is AuthState.SignedIn) {
+            _authState.value = AuthState.SignedIn(
+                current.user.copy(name = name, email = email, phone = phone)
+            )
         }
     }
 
-    suspend fun signOut() {
-        dataStore.edit { it.clear() }
+    fun signOut() {
+        auth.signOut()
     }
 }

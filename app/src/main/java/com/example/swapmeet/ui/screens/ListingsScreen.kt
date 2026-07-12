@@ -49,6 +49,7 @@ import com.example.swapmeet.R
 import com.example.swapmeet.model.Category
 import com.example.swapmeet.model.Condition
 import com.example.swapmeet.model.Listing
+import com.example.swapmeet.data.InMemoryListingsRepository
 import com.example.swapmeet.ui.theme.SwapMeetTheme
 import com.example.swapmeet.ui.viewmodel.ListingsViewModel
 
@@ -234,7 +235,9 @@ fun ConditionBadge(condition: Condition) {
 @Composable
 fun ListingsScreenPreview() {
     SwapMeetTheme {
-        ListingsScreen()
+        ListingsScreen(
+            viewModel = ListingsViewModel(InMemoryListingsRepository()),
+        )
     }
 }
 

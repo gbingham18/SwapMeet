@@ -2,8 +2,9 @@ package com.example.swapmeet.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.swapmeet.data.InMemoryTradeRepository
+import com.example.swapmeet.data.FirestoreTradeRepository
 import com.example.swapmeet.data.TradeRepository
+import com.example.swapmeet.data.UserSession
 import com.example.swapmeet.model.Trade
 import com.example.swapmeet.model.TradeStatus
 import kotlinx.coroutines.flow.SharingStarted
@@ -12,18 +13,17 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class TradeViewModel(
-    private val repository: TradeRepository = InMemoryTradeRepository(),
+    private val repository: TradeRepository = FirestoreTradeRepository(),
+    val userId: String = UserSession.currentUserId,
 ) : ViewModel() {
 
-    private val currentUserId: String get() = com.example.swapmeet.data.UserSession.currentUserId
-
-    val incomingTrades: StateFlow<List<Trade>> = repository.getIncomingTrades(currentUserId)
+    val incomingTrades: StateFlow<List<Trade>> = repository.getIncomingTrades(userId)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val outgoingTrades: StateFlow<List<Trade>> = repository.getOutgoingTrades(currentUserId)
+    val outgoingTrades: StateFlow<List<Trade>> = repository.getOutgoingTrades(userId)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val archivedTrades: StateFlow<List<Trade>> = repository.getArchivedTrades(currentUserId)
+    val archivedTrades: StateFlow<List<Trade>> = repository.getArchivedTrades(userId)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     fun getTradeById(id: String): Trade? = repository.getTradeById(id)

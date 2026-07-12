@@ -6,29 +6,55 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.swapmeet.data.UserSession
+import com.example.swapmeet.ui.theme.SwapMeetTheme
+import kotlinx.coroutines.launch
 
 @Composable
 fun SignInScreen(modifier: Modifier = Modifier) {
+    var isSignUp by rememberSaveable { mutableStateOf(true) }
     var name by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var phone by rememberSaveable { mutableStateOf("") }
+    var password by rememberSaveable { mutableStateOf("") }
+    var passwordVisible by rememberSaveable { mutableStateOf(false) }
+    var isLoading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    val isValid = name.isNotBlank() && email.contains("@")
+    val scope = rememberCoroutineScope()
+
+    val isValid = if (isSignUp) {
+        name.isNotBlank() && email.contains("@") && password.length >= 6
+    } else {
+        email.contains("@") && password.length >= 6
+    }
 
     Column(
         modifier = modifier
@@ -44,25 +70,19 @@ fun SignInScreen(modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.primary,
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(56.dp))
 
-        Text(
-            text = "Trade parts, not cash",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (isSignUp) {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text(text = "Name") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
 
-        Spacer(modifier = Modifier.height(48.dp))
-
-        OutlinedTextField(
-            value = name,
-            onValueChange = { name = it },
-            label = { Text(text = "Name") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(12.dp))
+        }
 
         OutlinedTextField(
             value = email,
@@ -76,21 +96,107 @@ fun SignInScreen(modifier: Modifier = Modifier) {
         Spacer(modifier = Modifier.height(12.dp))
 
         OutlinedTextField(
-            value = phone,
-            onValueChange = { phone = it },
-            label = { Text(text = "Phone (optional)") },
+            value = password,
+            onValueChange = { password = it },
+            label = { Text(text = "Password") },
             singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+            visualTransformation = if (passwordVisible) {
+                VisualTransformation.None
+            } else {
+                PasswordVisualTransformation()
+            },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            trailingIcon = {
+                IconButton(onClick = { passwordVisible = !passwordVisible }, content = {
+                    Icon(
+                        imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                        contentDescription = if (passwordVisible) "Hide password" else "Show password",
+                    )
+                })
+            },
+            supportingText = if (isSignUp) {
+                { Text(text = "At least 6 characters") }
+            } else {
+                null
+            },
             modifier = Modifier.fillMaxWidth(),
         )
+
+        if (isSignUp) {
+            Spacer(modifier = Modifier.height(12.dp))
+
+            OutlinedTextField(
+                value = phone,
+                onValueChange = { phone = it },
+                label = { Text(text = "Phone (optional)") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        if (errorMessage != null) {
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = errorMessage ?: "",
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
 
         Spacer(modifier = Modifier.height(24.dp))
 
         Button(
-            onClick = { UserSession.signIn(name, email, phone) },
-            enabled = isValid,
+            onClick = {
+                scope.launch {
+                    isLoading = true
+                    errorMessage = null
+                    val result = if (isSignUp) {
+                        UserSession.signUp(name, email, phone, password)
+                    } else {
+                        UserSession.signIn(email, password)
+                    }
+                    isLoading = false
+                    result.onFailure { errorMessage = it.localizedMessage }
+                }
+            },
+            enabled = isValid && !isLoading,
             modifier = Modifier.fillMaxWidth(),
-            content = { Text(text = "Get Started") },
+            content = {
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    )
+                } else {
+                    Text(text = if (isSignUp) "Create Account" else "Sign In")
+                }
+            },
         )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        TextButton(
+            onClick = {
+                isSignUp = !isSignUp
+                errorMessage = null
+            },
+            content = {
+                Text(
+                    text = if (isSignUp) "Already have an account? Sign In" else "Need an account? Sign Up",
+                )
+            },
+        )
+    }
+}
+
+@Preview(showBackground = true, showSystemUi = true)
+@Composable
+fun SignInScreenPreview() {
+    SwapMeetTheme {
+        SignInScreen()
     }
 }

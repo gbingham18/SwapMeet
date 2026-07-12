@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.swapmeet.model.Trade
 import com.example.swapmeet.model.TradeStatus
+import com.example.swapmeet.data.InMemoryTradeRepository
 import com.example.swapmeet.ui.theme.SwapMeetTheme
 import com.example.swapmeet.ui.viewmodel.TradeViewModel
 import kotlinx.coroutines.launch
@@ -92,6 +93,7 @@ fun TradeScreen(
                     TradeList(
                         trades = trades,
                         emptyMessage = emptyMessage,
+                        currentUserId = viewModel.userId,
                         onTradeClick = onTradeClick,
                     )
                 }
@@ -104,6 +106,7 @@ fun TradeScreen(
 private fun TradeList(
     trades: List<Trade>,
     emptyMessage: String,
+    currentUserId: String,
     onTradeClick: (String) -> Unit,
 ) {
     if (trades.isEmpty()) {
@@ -134,6 +137,7 @@ private fun TradeList(
                 items(trades) { trade ->
                     TradeCard(
                         trade = trade,
+                        currentUserId = currentUserId,
                         onClick = { onTradeClick(trade.id) },
                     )
                 }
@@ -145,9 +149,9 @@ private fun TradeList(
 @Composable
 private fun TradeCard(
     trade: Trade,
+    currentUserId: String,
     onClick: () -> Unit,
 ) {
-    val currentUserId = com.example.swapmeet.data.UserSession.currentUserId
     val isIncoming = trade.recipientId == currentUserId
     val otherPartyName = if (isIncoming) trade.proposerName else trade.recipientName
 
@@ -228,7 +232,12 @@ fun TradeStatusBadge(status: TradeStatus) {
 @Composable
 fun TradeScreenPreview() {
     SwapMeetTheme {
-        TradeScreen()
+        TradeScreen(
+            viewModel = TradeViewModel(
+                repository = InMemoryTradeRepository(),
+                userId = "user1",
+            ),
+        )
     }
 }
 
