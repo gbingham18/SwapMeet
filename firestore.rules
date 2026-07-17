@@ -1,0 +1,65 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.auth.uid == userId;
+      // Owners may update their own doc. Other signed-in users may only
+      // touch the rating fields (client-side rating after a completed trade).
+      allow update: if signedIn() && (
+        request.auth.uid == userId ||
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['rating', 'totalRatings'])
+      );
+      allow delete: if false;
+    }
+
+    match /listings/{listingId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid;
+      allow update: if signedIn()
+        && resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /trades/{tradeId} {
+      function isParticipant() {
+        return signedIn() && request.auth.uid in resource.data.participants;
+      }
+
+      allow read: if isParticipant();
+      allow create: if signedIn()
+        && request.resource.data.proposerId == request.auth.uid
+        && request.auth.uid in request.resource.data.participants;
+      // Participants may only change the status field (accept / decline /
+      // counter / complete / abandon).
+      allow update: if isParticipant()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status']);
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        function isTradeParticipant() {
+          return signedIn() && request.auth.uid in
+            get(/databases/$(database)/documents/trades/$(tradeId)).data.participants;
+        }
+
+        allow read: if isTradeParticipant();
+        allow create: if isTradeParticipant()
+          && request.resource.data.senderId == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

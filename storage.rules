@@ -1,0 +1,38 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Client compresses to <=1024px JPEG (~a few hundred KB); 5 MB is a
+    // generous ceiling that still blocks abuse.
+    function validImage() {
+      return request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    match /avatars/{fileName} {
+      allow read: if signedIn();
+      allow write: if signedIn() && validImage();
+      allow delete: if signedIn();
+    }
+
+    match /listings/{userId}/{fileName} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == userId && validImage();
+      allow delete: if signedIn() && request.auth.uid == userId;
+    }
+
+    match /trades/{tradeId}/{fileName} {
+      allow read: if signedIn();
+      allow write: if signedIn() && validImage();
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

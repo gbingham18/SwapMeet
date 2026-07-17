@@ -1,0 +1,111 @@
+const { onDocumentCreated, onDocumentUpdated } = require("firebase-functions/v2/firestore");
+const { initializeApp } = require("firebase-admin/app");
+const { getFirestore } = require("firebase-admin/firestore");
+const { getMessaging } = require("firebase-admin/messaging");
+
+initializeApp();
+
+const db = getFirestore();
+
+async function sendPushToUser(userId, title, body, data) {
+  const userDoc = await db.collection("users").doc(userId).get();
+  const token = userDoc.data()?.fcmToken;
+  if (!token) return;
+
+  try {
+    await getMessaging().send({
+      token,
+      notification: { title, body },
+      data: data || {},
+      android: { priority: "high" },
+    });
+  } catch (err) {
+    if (err.code === "messaging/registration-token-not-registered") {
+      await db.collection("users").doc(userId).update({ fcmToken: null });
+    }
+  }
+}
+
+exports.onTradeCreated = onDocumentCreated("trades/{tradeId}", async (event) => {
+  const trade = event.data?.data();
+  if (!trade) return;
+
+  const recipientId = trade.recipientId;
+  const proposerName = trade.proposerName || "Someone";
+  const targetTitle = trade.targetListingTitle || "your item";
+
+  await sendPushToUser(
+    recipientId,
+    "New Trade Offer",
+    `${proposerName} wants to trade for ${targetTitle}`,
+    { type: "trade", targetId: event.params.tradeId }
+  );
+});
+
+exports.onTradeUpdated = onDocumentUpdated("trades/{tradeId}", async (event) => {
+  const before = event.data?.before?.data();
+  const after = event.data?.after?.data();
+  if (!before || !after) return;
+  if (before.status === after.status) return;
+
+  const tradeId = event.params.tradeId;
+  const newStatus = after.status;
+
+  let recipientUserId;
+  let title;
+  let body;
+
+  if (newStatus === "Accepted") {
+    recipientUserId = after.proposerId;
+    title = "Trade Accepted";
+    body = `${after.recipientName} accepted your trade for ${after.targetListingTitle}`;
+  } else if (newStatus === "Declined") {
+    recipientUserId = after.proposerId;
+    title = "Trade Declined";
+    body = `${after.recipientName} declined your trade for ${after.targetListingTitle}`;
+  } else if (newStatus === "Countered") {
+    recipientUserId = after.proposerId;
+    title = "Counter Offer";
+    body = `${after.recipientName} sent a counter offer for ${after.targetListingTitle}`;
+  } else if (newStatus === "Completed") {
+    const otherUserId = after.proposerId;
+    const otherName = after.proposerName;
+    recipientUserId = after.recipientId;
+    title = "Trade Completed";
+    body = `Your trade with ${otherName} for ${after.targetListingTitle} is complete`;
+  } else {
+    return;
+  }
+
+  await sendPushToUser(
+    recipientUserId,
+    title,
+    body,
+    { type: "trade", targetId: tradeId }
+  );
+});
+
+exports.onMessageCreated = onDocumentCreated(
+  "trades/{tradeId}/messages/{messageId}",
+  async (event) => {
+    const message = event.data?.data();
+    if (!message) return;
+
+    const tradeId = event.params.tradeId;
+    const tradeDoc = await db.collection("trades").doc(tradeId).get();
+    const trade = tradeDoc.data();
+    if (!trade) return;
+
+    const senderId = message.senderId;
+    const recipientId =
+      senderId === trade.proposerId ? trade.recipientId : trade.proposerId;
+    const senderName = message.senderName || "Someone";
+
+    await sendPushToUser(
+      recipientId,
+      `Message from ${senderName}`,
+      message.text || "New message",
+      { type: "chat", targetId: tradeId }
+    );
+  }
+);
