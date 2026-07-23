@@ -17,7 +17,9 @@ class FirestoreTradeRepository : TradeRepository {
     @Volatile
     private var cache: List<Trade> = emptyList()
 
-    private val activeStatuses = setOf(TradeStatus.Pending, TradeStatus.Accepted, TradeStatus.Countered)
+    // Countered offers are excluded everywhere: a counter supersedes its parent,
+    // so only the head of a negotiation chain appears in the lists.
+    private val activeStatuses = setOf(TradeStatus.Pending, TradeStatus.Accepted)
     private val terminalStatuses = setOf(TradeStatus.Declined, TradeStatus.Completed, TradeStatus.Abandoned)
 
     private fun allUserTrades(userId: String): Flow<List<Trade>> = callbackFlow {

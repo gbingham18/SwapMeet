@@ -162,7 +162,18 @@ class UserRepository {
         ).await()
     }
 
-    fun signOut() {
+    suspend fun signOut() {
+        // Clear this device's token from the user's doc BEFORE revoking auth, so
+        // future pushes for this account no longer target this device. Must run
+        // while still authenticated or Firestore rules will reject the write.
+        val uid = auth.currentUser?.uid
+        if (uid != null) {
+            try {
+                usersCollection.document(uid).update("fcmToken", null).await()
+            } catch (e: Exception) {
+                // Best effort — sign out regardless of whether the clear succeeded.
+            }
+        }
         auth.signOut()
     }
 }

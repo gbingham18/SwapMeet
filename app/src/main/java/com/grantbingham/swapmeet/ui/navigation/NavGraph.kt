@@ -22,6 +22,7 @@ import com.grantbingham.swapmeet.ui.screens.ListingDetailScreen
 import com.grantbingham.swapmeet.ui.screens.ListingsScreen
 import com.grantbingham.swapmeet.ui.screens.ProfileScreen
 import com.grantbingham.swapmeet.ui.screens.ProposeTradeScreen
+import com.grantbingham.swapmeet.ui.screens.TradeDetailContent
 import com.grantbingham.swapmeet.ui.screens.TradeDetailScreen
 import com.grantbingham.swapmeet.ui.screens.TradeScreen
 import com.grantbingham.swapmeet.ui.viewmodel.BrowseViewModel
@@ -151,6 +152,49 @@ fun SwapMeetNavGraph(
                 onTradeClick = { tradeId ->
                     navController.navigate(TradeDetailRoute(tradeId))
                 },
+                // The Incoming tab shows the oldest queued trade in full detail
+                // rather than a list of summary cards, reusing the detail route's
+                // listing resolution and actions.
+                incomingDetail = { trade ->
+                    val targetListing = listingsViewModel.getListingById(trade.targetListingId)
+                        ?: browseViewModel.getListingById(trade.targetListingId)
+                    val resolvedListings = trade.offeredItems
+                        .mapNotNull { item -> item.listingId }
+                        .distinct()
+                        .mapNotNull { id ->
+                            val listing = listingsViewModel.getListingById(id)
+                                ?: browseViewModel.getListingById(id)
+                            if (listing != null) id to listing else null
+                        }
+                        .toMap()
+                    val isRecipient = trade.recipientId ==
+                        com.grantbingham.swapmeet.data.UserSession.currentUserId
+                    TradeDetailContent(
+                        trade = trade,
+                        targetListing = targetListing,
+                        resolvedListings = resolvedListings,
+                        onAccept = {
+                            tradeViewModel.acceptTrade(trade.id)
+                            navController.navigate(ChatRoute(trade.id))
+                        },
+                        onDecline = { tradeViewModel.declineTrade(trade.id) },
+                        onComplete = { tradeViewModel.completeTrade(trade.id) },
+                        onAbandon = { tradeViewModel.abandonTrade(trade.id) },
+                        onRate = { userId, rating ->
+                            tradeViewModel.rateUser(userId, rating)
+                        },
+                        onOpenChat = { navController.navigate(ChatRoute(trade.id)) },
+                        onCounter = if (
+                            isRecipient &&
+                            trade.status == com.grantbingham.swapmeet.model.TradeStatus.Pending &&
+                            trade.parentTradeId == null
+                        ) {
+                            { navController.navigate(CounterOfferRoute(trade.id)) }
+                        } else {
+                            null
+                        },
+                    )
+                },
             )
         }
         composable<ProposeTradeRoute> { backStackEntry ->
@@ -230,7 +274,13 @@ fun SwapMeetNavGraph(
                     onOpenChat = {
                         navController.navigate(ChatRoute(trade.id))
                     },
-                    onCounter = if (isRecipient && trade.status == com.grantbingham.swapmeet.model.TradeStatus.Pending) {
+                    // A counter can only be countered by accept/decline: one round,
+                    // so the Counter action is hidden on trades that are themselves counters.
+                    onCounter = if (
+                        isRecipient &&
+                        trade.status == com.grantbingham.swapmeet.model.TradeStatus.Pending &&
+                        trade.parentTradeId == null
+                    ) {
                         { navController.navigate(CounterOfferRoute(trade.id)) }
                     } else {
                         null
@@ -248,6 +298,15 @@ fun SwapMeetNavGraph(
                 val isSubmitting by tradeViewModel.isSubmitting.collectAsState()
                 val targetListing = listingsViewModel.getListingById(originalTrade.targetListingId)
                     ?: browseViewModel.getListingById(originalTrade.targetListingId)
+                val resolvedListings = originalTrade.offeredItems
+                    .mapNotNull { item -> item.listingId }
+                    .distinct()
+                    .mapNotNull { id ->
+                        val listing = listingsViewModel.getListingById(id)
+                            ?: browseViewModel.getListingById(id)
+                        if (listing != null) id to listing else null
+                    }
+                    .toMap()
 
                 var submitFailed by remember { mutableStateOf(false) }
 
@@ -264,7 +323,7 @@ fun SwapMeetNavGraph(
                 CounterOfferScreen(
                     originalTrade = originalTrade,
                     targetListing = targetListing,
-                    listingsViewModel = listingsViewModel,
+                    resolvedListings = resolvedListings,
                     onBack = { navController.popBackStack() },
                     onSubmit = { counterTrade ->
                         tradeViewModel.counterTrade(context, counterTrade, originalTrade.id)

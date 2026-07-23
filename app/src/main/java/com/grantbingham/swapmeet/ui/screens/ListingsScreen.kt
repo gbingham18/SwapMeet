@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -42,13 +45,19 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.grantbingham.swapmeet.R
-import com.grantbingham.swapmeet.model.Category
+import com.grantbingham.swapmeet.data.GeocodingRepository
+import com.grantbingham.swapmeet.data.InMemoryListingsRepository
+import com.grantbingham.swapmeet.data.StorageRepository
 import com.grantbingham.swapmeet.model.Condition
 import com.grantbingham.swapmeet.model.Listing
+import com.grantbingham.swapmeet.ui.previews.previewCoiloverListing
+import com.grantbingham.swapmeet.ui.previews.previewBrowseListings
+import com.grantbingham.swapmeet.ui.theme.SwapMeetTheme
 import com.grantbingham.swapmeet.ui.viewmodel.ListingsViewModel
 
 @Composable
@@ -173,12 +182,45 @@ fun ListingCard(
                     .height(200.dp),
                 content = {
                     if (listing.photoUrls.isNotEmpty()) {
-                        AsyncImage(
-                            model = Uri.parse(listing.photoUrls.first()),
-                            contentDescription = listing.title,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop,
+                        val pagerState = rememberPagerState(
+                            pageCount = { listing.photoUrls.size },
                         )
+                        HorizontalPager(
+                            state = pagerState,
+                            modifier = Modifier.fillMaxSize(),
+                            pageContent = { page ->
+                                AsyncImage(
+                                    model = Uri.parse(listing.photoUrls[page]),
+                                    contentDescription = "${listing.title} photo ${page + 1}",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop,
+                                )
+                            },
+                        )
+                        if (listing.photoUrls.size > 1) {
+                            Row(
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(top = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                content = {
+                                    repeat(listing.photoUrls.size) { index ->
+                                        Box(
+                                            modifier = Modifier
+                                                .size(8.dp)
+                                                .background(
+                                                    color = if (pagerState.currentPage == index) {
+                                                        Color.White
+                                                    } else {
+                                                        Color.White.copy(alpha = 0.5f)
+                                                    },
+                                                    shape = CircleShape,
+                                                ),
+                                        )
+                                    }
+                                }
+                            )
+                        }
                     } else {
                         Image(
                             painter = painterResource(R.drawable.ic_listing_placeholder),
@@ -266,6 +308,54 @@ fun ConditionBadge(condition: Condition) {
             text = label,
             style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+        )
+    }
+}
+
+@Suppress("ViewModelConstructorInComposable")
+@Preview(showBackground = true)
+@Composable
+fun ListingsScreenPreview() {
+    SwapMeetTheme {
+        ListingsScreen(
+            viewModel = ListingsViewModel(
+                InMemoryListingsRepository(initialListings = previewBrowseListings),
+                StorageRepository(),
+                GeocodingRepository(),
+            ),
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun ListingCardPreview() {
+    SwapMeetTheme {
+        ListingCard(
+            listing = previewCoiloverListing,
+            onDelete = {},
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun DeleteListingDialogPreview() {
+    SwapMeetTheme {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text(text = "Delete Listing") },
+            text = { Text(text = "Are you sure you want to delete \"BC Racing Coilovers (S550 Mustang)\"?") },
+            confirmButton = {
+                TextButton(onClick = {}) {
+                    Text(text = "Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {}) {
+                    Text(text = "Cancel")
+                }
+            },
         )
     }
 }

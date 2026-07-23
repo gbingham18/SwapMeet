@@ -49,11 +49,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.grantbingham.swapmeet.data.AuthState
 import com.grantbingham.swapmeet.data.UserSession
 import com.grantbingham.swapmeet.model.User
+import com.grantbingham.swapmeet.ui.previews.previewUser
+import com.grantbingham.swapmeet.ui.theme.SwapMeetTheme
 import kotlinx.coroutines.launch
 
 @Composable
@@ -396,6 +399,54 @@ fun ContactCard(user: User) {
                 Text(text = user.phone)
             }
         }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun ProfileScreenPreview() {
+    SwapMeetTheme {
+        ProfileScreen()
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun EditProfileDialogPreview() {
+    SwapMeetTheme {
+        EditProfileDialog(
+            user = previewUser,
+            onDismiss = {},
+            onSave = { _, _, _ -> },
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun ContactCardPreview() {
+    SwapMeetTheme {
+        ContactCard(user = previewUser)
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun RatingBarPreview() {
+    SwapMeetTheme {
+        RatingBar(rating = 4.5f, totalRatings = 12)
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun RatingDialogPreview() {
+    SwapMeetTheme {
+        RatingDialog(
+            otherUserName = "Alex Rivera",
+            onRate = {},
+            onDismiss = {},
+        )
     }
 }
 

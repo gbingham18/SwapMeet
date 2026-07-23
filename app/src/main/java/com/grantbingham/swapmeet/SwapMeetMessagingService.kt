@@ -29,6 +29,15 @@ class SwapMeetMessagingService : FirebaseMessagingService() {
             ?: message.data["body"]
             ?: return
 
+        // Drop pushes intended for a different account than the one signed in on
+        // this device. Only suppress when we can positively identify a mismatch —
+        // if no user is loaded (app killed/backgrounded), fall through and show it.
+        val recipientId = message.data["recipientId"]
+        val currentUserId = UserSession.currentUserId
+        if (recipientId != null && currentUserId.isNotEmpty() && recipientId != currentUserId) {
+            return
+        }
+
         val type = message.data["type"]
         val targetId = message.data["targetId"]
 

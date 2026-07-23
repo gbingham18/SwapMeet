@@ -7,7 +7,6 @@ import com.grantbingham.swapmeet.data.FirestoreListingsRepository
 import com.grantbingham.swapmeet.data.GeocodingRepository
 import com.grantbingham.swapmeet.data.GeocodingResult
 import com.grantbingham.swapmeet.data.ListingsRepository
-import com.grantbingham.swapmeet.model.Category
 import com.grantbingham.swapmeet.model.Listing
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,9 +41,6 @@ class BrowseViewModel(
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
-    private val _selectedCategory = MutableStateFlow<Category?>(null)
-    val selectedCategory: StateFlow<Category?> = _selectedCategory.asStateFlow()
-
     private val _locationFilter = MutableStateFlow<LocationFilter?>(null)
     val locationFilter: StateFlow<LocationFilter?> = _locationFilter.asStateFlow()
 
@@ -60,18 +56,16 @@ class BrowseViewModel(
     val listings: StateFlow<List<Listing>> = combine(
         allListings,
         _searchQuery,
-        _selectedCategory,
         _locationFilter,
         _selectedRadius,
-    ) { listings, query, category, location, radius ->
+    ) { listings, query, location, radius ->
         listings.filter { listing ->
             val matchesQuery = query.isBlank() ||
                 listing.title.contains(query, ignoreCase = true) ||
                 listing.description.contains(query, ignoreCase = true) ||
                 listing.lookingFor.any { it.contains(query, ignoreCase = true) }
-            val matchesCategory = category == null || listing.category == category
             val matchesLocation = matchesLocationFilter(listing, location, radius)
-            matchesQuery && matchesCategory && matchesLocation
+            matchesQuery && matchesLocation
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
@@ -94,10 +88,6 @@ class BrowseViewModel(
 
     fun updateSearchQuery(query: String) {
         _searchQuery.value = query
-    }
-
-    fun selectCategory(category: Category?) {
-        _selectedCategory.value = category
     }
 
     fun updateLocationQuery(context: Context, query: String) {

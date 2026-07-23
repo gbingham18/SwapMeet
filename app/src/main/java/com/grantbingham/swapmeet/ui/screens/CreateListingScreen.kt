@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -58,12 +59,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import com.grantbingham.swapmeet.model.Category
+import com.grantbingham.swapmeet.data.GeocodingRepository
+import com.grantbingham.swapmeet.data.GeocodingResult
 import com.grantbingham.swapmeet.model.Condition
 import com.grantbingham.swapmeet.model.Listing
+import com.grantbingham.swapmeet.ui.previews.previewCoiloverListing
+import com.grantbingham.swapmeet.ui.theme.SwapMeetTheme
+import kotlinx.coroutines.delay
 import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -82,13 +89,33 @@ fun CreateListingScreen(
     var title by rememberSaveable { mutableStateOf(existingListing?.title ?: "") }
     var description by rememberSaveable { mutableStateOf(existingListing?.description ?: "") }
     var condition by rememberSaveable { mutableStateOf(existingListing?.condition ?: Condition.Good) }
-    var category by rememberSaveable { mutableStateOf(existingListing?.category ?: Category.Other) }
     var location by rememberSaveable { mutableStateOf(existingListing?.location ?: "") }
     var lookingForInput by rememberSaveable { mutableStateOf("") }
     var lookingFor by rememberSaveable { mutableStateOf(existingListing?.lookingFor ?: listOf<String>()) }
     var conditionExpanded by remember { mutableStateOf(false) }
-    var categoryExpanded by remember { mutableStateOf(false) }
     var photoUris by rememberSaveable { mutableStateOf(existingListing?.photoUrls ?: listOf<String>()) }
+
+    val context = LocalContext.current
+    val geocodingRepository = remember { GeocodingRepository() }
+    var locationResult by remember { mutableStateOf<GeocodingResult?>(null) }
+    var isCheckingLocation by remember { mutableStateOf(false) }
+    var locationInvalid by remember { mutableStateOf(false) }
+
+    LaunchedEffect(location) {
+        locationResult = null
+        locationInvalid = false
+        if (location.isBlank()) {
+            isCheckingLocation = false
+        } else {
+            isCheckingLocation = true
+            // Debounce so we don't geocode on every keystroke
+            delay(600)
+            val result = geocodingRepository.geocode(context, location)
+            locationResult = result
+            locationInvalid = result == null
+            isCheckingLocation = false
+        }
+    }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 5),
@@ -98,7 +125,7 @@ fun CreateListingScreen(
         },
     )
 
-    val isValid = title.isNotBlank() && description.isNotBlank() && location.isNotBlank()
+    val isValid = title.isNotBlank() && description.isNotBlank() && locationResult != null
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -265,42 +292,33 @@ fun CreateListingScreen(
                         }
                     }
 
-                    ExposedDropdownMenuBox(
-                        expanded = categoryExpanded,
-                        onExpandedChange = { categoryExpanded = it },
-                    ) {
-                        OutlinedTextField(
-                            value = category.name,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text(text = "Category") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .menuAnchor(MenuAnchorType.PrimaryNotEditable),
-                        )
-                        ExposedDropdownMenu(
-                            expanded = categoryExpanded,
-                            onDismissRequest = { categoryExpanded = false },
-                        ) {
-                            Category.entries.forEach { entry ->
-                                DropdownMenuItem(
-                                    text = { Text(text = entry.name) },
-                                    onClick = {
-                                        category = entry
-                                        categoryExpanded = false
-                                    },
-                                )
-                            }
-                        }
-                    }
-
                     OutlinedTextField(
                         value = location,
                         onValueChange = { location = it },
                         label = { Text(text = "Location") },
                         singleLine = true,
                         enabled = !isSaving,
+                        isError = locationInvalid,
+                        supportingText = {
+                            when {
+                                isCheckingLocation -> Text(text = "Checking location…")
+                                locationInvalid -> Text(text = "Couldn't find this location. Try an address, city, or state.")
+                                locationResult != null -> Text(text = "Found: ${locationResult?.displayName}")
+                            }
+                        },
+                        trailingIcon = {
+                            when {
+                                isCheckingLocation -> CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                                locationResult != null -> Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = "Location verified",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
 
@@ -364,12 +382,13 @@ fun CreateListingScreen(
                                 description = description,
                                 photoUrls = photoUris,
                                 condition = condition,
-                                category = category,
                                 rating = existingListing?.rating ?: 0f,
                                 tradeCount = existingListing?.tradeCount ?: 0,
                                 views = existingListing?.views ?: 0,
                                 lookingFor = lookingFor,
                                 location = location,
+                                latitude = locationResult?.latitude,
+                                longitude = locationResult?.longitude,
                             )
                             onSave(listing)
                         },
@@ -390,5 +409,28 @@ fun CreateListingScreen(
             }
         }
     )
+}
+
+@Preview(showBackground = true, showSystemUi = true)
+@Composable
+fun CreateListingScreenPreview() {
+    SwapMeetTheme {
+        CreateListingScreen(
+            onBack = {},
+            onSave = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, showSystemUi = true)
+@Composable
+fun EditListingScreenPreview() {
+    SwapMeetTheme {
+        CreateListingScreen(
+            onBack = {},
+            onSave = {},
+            existingListing = previewCoiloverListing,
+        )
+    }
 }
 

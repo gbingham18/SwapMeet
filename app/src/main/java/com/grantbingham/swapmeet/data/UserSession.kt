@@ -63,6 +63,8 @@ object UserSession {
     }
 
     fun signOut() {
-        repository.signOut()
+        scope.launch {
+            repository.signOut()
+        }
     }
 }

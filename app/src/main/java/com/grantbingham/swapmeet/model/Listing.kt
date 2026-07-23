@@ -12,20 +12,6 @@ enum class Condition {
 }
 
 @Serializable
-enum class Category {
-    Engine,
-    Transmission,
-    Suspension,
-    Brakes,
-    Interior,
-    Exterior,
-    Wheels,
-    Electrical,
-    Exhaust,
-    Other,
-}
-
-@Serializable
 data class Listing(
     val id: String,
     val ownerId: String,
@@ -34,7 +20,6 @@ data class Listing(
     val description: String,
     val photoUrls: List<String>,
     val condition: Condition,
-    val category: Category,
     val rating: Float,
     val tradeCount: Int,
     val views: Int,

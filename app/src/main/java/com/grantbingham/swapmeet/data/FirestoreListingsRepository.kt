@@ -1,13 +1,17 @@
 package com.grantbingham.swapmeet.data
 
-import com.grantbingham.swapmeet.model.Category
 import com.grantbingham.swapmeet.model.Condition
 import com.grantbingham.swapmeet.model.Listing
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 class FirestoreListingsRepository : ListingsRepository {
 
@@ -16,27 +20,36 @@ class FirestoreListingsRepository : ListingsRepository {
     @Volatile
     private var cache: List<Listing> = emptyList()
 
-    override fun getUserListings(): Flow<List<Listing>> = callbackFlow {
-        val userId = UserSession.currentUserId
+    private fun allListings(): Flow<List<Listing>> = callbackFlow {
         val registration = collection.addSnapshotListener { snapshot, error ->
             if (error != null) return@addSnapshotListener
             val listings = snapshot?.documents?.mapNotNull { it.toListing() } ?: emptyList()
             cache = listings
-            trySend(listings.filter { it.ownerId == userId })
+            trySend(listings)
         }
         awaitClose { registration.remove() }
     }
 
-    override fun getBrowseListings(): Flow<List<Listing>> = callbackFlow {
-        val userId = UserSession.currentUserId
-        val registration = collection.addSnapshotListener { snapshot, error ->
-            if (error != null) return@addSnapshotListener
-            val listings = snapshot?.documents?.mapNotNull { it.toListing() } ?: emptyList()
-            cache = listings
-            trySend(listings.filter { it.ownerId != userId })
+    // Restart the snapshot listener on every auth change: Firestore permanently
+    // cancels a listener that hits PERMISSION_DENIED (rules require sign-in, so
+    // signing out kills it), and the ownership filter must track the current user.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun listingsFor(predicate: (Listing, String) -> Boolean): Flow<List<Listing>> =
+        UserSession.authState.flatMapLatest { authState ->
+            when (authState) {
+                is AuthState.SignedIn -> allListings().map { listings ->
+                    listings.filter { predicate(it, authState.user.id) }
+                }
+                AuthState.SignedOut -> flowOf(emptyList())
+                AuthState.Loading -> emptyFlow()
+            }
         }
-        awaitClose { registration.remove() }
-    }
+
+    override fun getUserListings(): Flow<List<Listing>> =
+        listingsFor { listing, userId -> listing.ownerId == userId }
+
+    override fun getBrowseListings(): Flow<List<Listing>> =
+        listingsFor { listing, userId -> listing.ownerId != userId }
 
     override fun getListingById(id: String): Listing? = cache.find { it.id == id }
 
@@ -66,7 +79,6 @@ private fun DocumentSnapshot.toListing(): Listing? {
             description = getString("description") ?: "",
             photoUrls = get("photoUrls") as? List<String> ?: emptyList(),
             condition = getString("condition")?.let { Condition.valueOf(it) } ?: Condition.Good,
-            category = getString("category")?.let { Category.valueOf(it) } ?: Category.Other,
             rating = getDouble("rating")?.toFloat() ?: 0f,
             tradeCount = getLong("tradeCount")?.toInt() ?: 0,
             views = getLong("views")?.toInt() ?: 0,
@@ -88,7 +100,6 @@ private fun Listing.toFirestoreMap(): Map<String, Any?> = hashMapOf(
     "description" to description,
     "photoUrls" to photoUrls,
     "condition" to condition.name,
-    "category" to category.name,
     "rating" to rating,
     "tradeCount" to tradeCount,
     "views" to views,

@@ -16,7 +16,9 @@ async function sendPushToUser(userId, title, body, data) {
     await getMessaging().send({
       token,
       notification: { title, body },
-      data: data || {},
+      // Stamp the intended recipient so the client can drop pushes that land on
+      // the wrong device (e.g. a stale token shared across accounts).
+      data: { ...(data || {}), recipientId: userId },
       android: { priority: "high" },
     });
   } catch (err) {

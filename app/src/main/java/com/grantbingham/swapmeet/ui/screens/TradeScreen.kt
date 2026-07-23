@@ -31,10 +31,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.grantbingham.swapmeet.data.InMemoryTradeRepository
 import com.grantbingham.swapmeet.model.Trade
 import com.grantbingham.swapmeet.model.TradeStatus
+import com.grantbingham.swapmeet.ui.previews.previewTrades
+import com.grantbingham.swapmeet.ui.theme.SwapMeetTheme
 import com.grantbingham.swapmeet.ui.viewmodel.TradeViewModel
 import kotlinx.coroutines.launch
 
@@ -44,6 +48,7 @@ fun TradeScreen(
     modifier: Modifier = Modifier,
     viewModel: TradeViewModel = viewModel(),
     onTradeClick: (String) -> Unit = {},
+    incomingDetail: @Composable (Trade) -> Unit = {},
 ) {
     val isLoading by viewModel.isLoading.collectAsState()
     val incoming by viewModel.incomingTrades.collectAsState()
@@ -80,24 +85,78 @@ fun TradeScreen(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize(),
                 pageContent = { page ->
-                    val trades = when (page) {
-                        0 -> incoming
-                        1 -> outgoing
-                        else -> archived
+                    if (page == 0) {
+                        IncomingTradeQueue(
+                            trades = incoming,
+                            isLoading = isLoading,
+                            incomingDetail = incomingDetail,
+                        )
+                    } else {
+                        val trades = if (page == 1) outgoing else archived
+                        val emptyMessage =
+                            if (page == 1) "No outgoing trade offers" else "No archived trades"
+                        TradeList(
+                            trades = trades,
+                            emptyMessage = emptyMessage,
+                            currentUserId = viewModel.userId,
+                            onTradeClick = onTradeClick,
+                            isLoading = isLoading,
+                        )
                     }
-                    val emptyMessage = when (page) {
-                        0 -> "No incoming trade offers"
-                        1 -> "No outgoing trade offers"
-                        else -> "No archived trades"
-                    }
-                    TradeList(
-                        trades = trades,
-                        emptyMessage = emptyMessage,
-                        currentUserId = viewModel.userId,
-                        onTradeClick = onTradeClick,
-                        isLoading = isLoading,
-                    )
                 }
+            )
+        }
+    )
+}
+
+/**
+ * The Incoming tab: a one-at-a-time queue. Only the oldest trade still in the
+ * incoming list (by creation time) is shown, in full detail via [incomingDetail].
+ * The next trade appears only once the current one leaves the incoming list
+ * (declined, countered, or — after being accepted — completed/abandoned).
+ */
+@Composable
+private fun IncomingTradeQueue(
+    trades: List<Trade>,
+    isLoading: Boolean,
+    incomingDetail: @Composable (Trade) -> Unit,
+) {
+    val first = trades.minByOrNull { it.createdAt }
+    when {
+        isLoading -> LoadingBox()
+        first == null -> EmptyTradesMessage(message = "No incoming trade offers")
+        else -> incomingDetail(first)
+    }
+}
+
+@Composable
+private fun LoadingBox() {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        CircularProgressIndicator()
+    }
+}
+
+@Composable
+private fun EmptyTradesMessage(message: String) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        content = {
+            Icon(
+                imageVector = Icons.Default.SwapHoriz,
+                contentDescription = null,
+                modifier = Modifier.size(48.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
             )
         }
     )
@@ -112,32 +171,9 @@ private fun TradeList(
     isLoading: Boolean = false,
 ) {
     if (isLoading) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
-        ) {
-            CircularProgressIndicator()
-        }
+        LoadingBox()
     } else if (trades.isEmpty()) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-            content = {
-                Icon(
-                    imageVector = Icons.Default.SwapHoriz,
-                    contentDescription = null,
-                    modifier = Modifier.size(48.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = emptyMessage,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
-        )
+        EmptyTradesMessage(message = emptyMessage)
     } else {
         LazyColumn(
             contentPadding = PaddingValues(16.dp),
@@ -185,10 +221,13 @@ private fun TradeCard(
                         }
                     )
                     Text(
-                        text = if (isIncoming) {
-                            "Wants your ${trade.targetListingTitle}"
-                        } else {
-                            "You offered for ${trade.targetListingTitle}"
+                        text = when {
+                            trade.parentTradeId != null && isIncoming ->
+                                "Countered your offer for ${trade.targetListingTitle}"
+                            trade.parentTradeId != null ->
+                                "You countered their offer for ${trade.targetListingTitle}"
+                            isIncoming -> "Wants your ${trade.targetListingTitle}"
+                            else -> "You offered for ${trade.targetListingTitle}"
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -237,5 +276,36 @@ fun TradeStatusBadge(status: TradeStatus) {
             )
         }
     )
+}
+
+@Suppress("ViewModelConstructorInComposable")
+@Preview(showBackground = true)
+@Composable
+fun TradeScreenPreview() {
+    SwapMeetTheme {
+        TradeScreen(
+            viewModel = TradeViewModel(
+                repository = InMemoryTradeRepository(initialTrades = previewTrades),
+                overrideUserId = "user1",
+            ),
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun TradeStatusBadgePreview() {
+    SwapMeetTheme {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            TradeStatusBadge(status = TradeStatus.Pending)
+            TradeStatusBadge(status = TradeStatus.Accepted)
+            TradeStatusBadge(status = TradeStatus.Declined)
+            TradeStatusBadge(status = TradeStatus.Completed)
+            TradeStatusBadge(status = TradeStatus.Abandoned)
+        }
+    }
 }
 

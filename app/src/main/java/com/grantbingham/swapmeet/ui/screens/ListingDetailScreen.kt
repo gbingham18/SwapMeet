@@ -44,12 +44,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.grantbingham.swapmeet.R
-import com.grantbingham.swapmeet.model.Category
 import com.grantbingham.swapmeet.model.Condition
 import com.grantbingham.swapmeet.model.Listing
+import com.grantbingham.swapmeet.ui.previews.previewCoiloverListing
+import com.grantbingham.swapmeet.ui.theme.SwapMeetTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -276,6 +278,30 @@ private fun LookingForSection(lookingFor: List<String>) {
                 )
             }
         }
+    }
+}
+
+@Preview(showBackground = true, showSystemUi = true)
+@Composable
+fun ListingDetailScreenPreview() {
+    SwapMeetTheme {
+        ListingDetailScreen(
+            listing = previewCoiloverListing,
+            onBack = {},
+            onProposeTrade = {},
+        )
+    }
+}
+
+@Preview(showBackground = true, showSystemUi = true)
+@Composable
+fun ListingDetailOwnPreview() {
+    SwapMeetTheme {
+        ListingDetailScreen(
+            listing = previewCoiloverListing,
+            onBack = {},
+            onEdit = {},
+        )
     }
 }
 

@@ -43,15 +43,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.grantbingham.swapmeet.R
-import com.grantbingham.swapmeet.model.Category
 import com.grantbingham.swapmeet.model.Condition
 import com.grantbingham.swapmeet.model.Listing
 import com.grantbingham.swapmeet.model.Trade
 import com.grantbingham.swapmeet.model.TradeItem
 import com.grantbingham.swapmeet.model.TradeStatus
+import com.grantbingham.swapmeet.ui.previews.previewCoiloverListing
+import com.grantbingham.swapmeet.ui.previews.previewPendingTrade
+import com.grantbingham.swapmeet.ui.previews.previewResolvedListings
+import com.grantbingham.swapmeet.ui.theme.SwapMeetTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,7 +74,89 @@ fun TradeDetailScreen(
     onCounter: (() -> Unit)? = null,
     currentUserId: String = com.grantbingham.swapmeet.data.UserSession.currentUserId,
 ) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(text = "Trade Details") },
+                navigationIcon = {
+                    IconButton(
+                        onClick = onBack,
+                        content = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                            )
+                        }
+                    )
+                },
+            )
+        },
+        modifier = modifier,
+        content = { innerPadding ->
+            TradeDetailContent(
+                trade = trade,
+                targetListing = targetListing,
+                resolvedListings = resolvedListings,
+                onAccept = onAccept,
+                onDecline = onDecline,
+                onComplete = onComplete,
+                onAbandon = onAbandon,
+                onRate = onRate,
+                onOpenChat = onOpenChat,
+                onCounter = onCounter,
+                currentUserId = currentUserId,
+                modifier = Modifier.padding(innerPadding),
+            )
+        }
+    )
+}
+
+/**
+ * The full trade detail body (scrollable content plus the status-dependent action
+ * bar), without any app bar. Rendered inside [TradeDetailScreen]'s Scaffold on the
+ * detail route, and inline in the Incoming tab where the one-at-a-time queue shows
+ * the oldest trade in full instead of a summary card.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TradeDetailContent(
+    trade: Trade,
+    targetListing: Listing?,
+    resolvedListings: Map<String, Listing>,
+    onAccept: () -> Unit,
+    onDecline: () -> Unit,
+    onComplete: () -> Unit,
+    onAbandon: () -> Unit,
+    onRate: (String, Float) -> Unit,
+    modifier: Modifier = Modifier,
+    onOpenChat: (() -> Unit)? = null,
+    onCounter: (() -> Unit)? = null,
+    currentUserId: String = com.grantbingham.swapmeet.data.UserSession.currentUserId,
+) {
     val isRecipient = trade.recipientId == currentUserId
+
+    // In a counter the proposer/recipient roles are flipped but the goods are
+    // not: the target still belongs to the counter's proposer (they own the
+    // listing being asked for) and the offered items to its recipient (the
+    // original proposer). Labels key off ownership, not role.
+    val isCounter = trade.parentTradeId != null
+    val targetLabel = when {
+        isCounter && isRecipient -> "Their item"
+        isCounter -> "Your item"
+        isRecipient -> "Wants your"
+        else -> "You want"
+    }
+    val offerLabel = when {
+        isCounter && isRecipient -> "Your offer"
+        isCounter -> "Their offer"
+        isRecipient -> "Offering"
+        else -> "Your offer"
+    }
+    val messageLabel = when {
+        isCounter && isRecipient -> "What they want"
+        isCounter -> "What you asked for"
+        else -> "Message"
+    }
 
     var showCompleteDialog by remember { mutableStateOf(false) }
     var showAbandonDialog by remember { mutableStateOf(false) }
@@ -135,24 +221,103 @@ fun TradeDetailScreen(
         )
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(text = "Trade Details") },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
+    Column(
+        modifier = modifier.fillMaxSize(),
+        content = {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                content = {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                         content = {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back",
+                            Text(
+                                text = if (isRecipient) "From ${trade.proposerName}" else "To ${trade.recipientName}",
+                                style = MaterialTheme.typography.titleMedium,
                             )
+                            TradeStatusBadge(status = trade.status)
                         }
                     )
-                },
+
+                    if (trade.parentTradeId != null) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            ),
+                            content = {
+                                Text(
+                                    text = if (isRecipient) {
+                                        "${trade.proposerName} countered your offer"
+                                    } else {
+                                        "You countered — waiting for ${trade.recipientName}"
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                )
+                            }
+                        )
+                    }
+
+                    HorizontalDivider()
+
+                    Text(
+                        text = targetLabel,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    if (targetListing != null) {
+                        CompactListingCard(listing = targetListing)
+                    } else {
+                        Text(
+                            text = trade.targetListingTitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+
+                    HorizontalDivider()
+
+                    Text(
+                        text = offerLabel,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    trade.offeredItems.forEach { item ->
+                        if (item.listingId != null) {
+                            val listing = resolvedListings[item.listingId]
+                            if (listing != null) {
+                                CompactListingCard(listing = listing)
+                            }
+                        } else {
+                            UnlistedItemCard(item = item)
+                        }
+                    }
+
+                    if (trade.message.isNotBlank()) {
+                        HorizontalDivider()
+                        Text(
+                            text = messageLabel,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            content = {
+                                Text(
+                                    text = trade.message,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.padding(12.dp),
+                                )
+                            }
+                        )
+                    }
+                }
             )
-        },
-        bottomBar = {
+
             when (trade.status) {
                 TradeStatus.Pending -> {
                     if (isRecipient) {
@@ -234,98 +399,6 @@ fun TradeDetailScreen(
                 }
                 else -> {}
             }
-        },
-        modifier = modifier,
-        content = { innerPadding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                content = {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                        content = {
-                            Text(
-                                text = if (isRecipient) "From ${trade.proposerName}" else "To ${trade.recipientName}",
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            TradeStatusBadge(status = trade.status)
-                        }
-                    )
-
-                    if (trade.parentTradeId != null) {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            ),
-                            content = {
-                                Text(
-                                    text = "This is a counter-offer",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                )
-                            }
-                        )
-                    }
-
-                    HorizontalDivider()
-
-                    Text(
-                        text = if (isRecipient) "Wants your" else "You want",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    if (targetListing != null) {
-                        CompactListingCard(listing = targetListing)
-                    } else {
-                        Text(
-                            text = trade.targetListingTitle,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-
-                    HorizontalDivider()
-
-                    Text(
-                        text = if (isRecipient) "Offering" else "Your offer",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    trade.offeredItems.forEach { item ->
-                        if (item.listingId != null) {
-                            val listing = resolvedListings[item.listingId]
-                            if (listing != null) {
-                                CompactListingCard(listing = listing)
-                            }
-                        } else {
-                            UnlistedItemCard(item = item)
-                        }
-                    }
-
-                    if (trade.message.isNotBlank()) {
-                        HorizontalDivider()
-                        Text(
-                            text = "Message",
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            content = {
-                                Text(
-                                    text = trade.message,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.padding(12.dp),
-                                )
-                            }
-                        )
-                    }
-                }
-            )
         }
     )
 }
@@ -408,5 +481,64 @@ private fun UnlistedItemCard(item: TradeItem) {
             )
         }
     )
+}
+
+@Preview(showBackground = true, showSystemUi = true)
+@Composable
+fun TradeDetailPendingPreview() {
+    SwapMeetTheme {
+        TradeDetailScreen(
+            trade = previewPendingTrade,
+            targetListing = previewCoiloverListing,
+            resolvedListings = previewResolvedListings,
+            onBack = {},
+            onAccept = {},
+            onDecline = {},
+            onComplete = {},
+            onAbandon = {},
+            onRate = { _, _ -> },
+            currentUserId = "user1",
+        )
+    }
+}
+
+@Preview(showBackground = true, showSystemUi = true)
+@Composable
+fun TradeDetailCounterPreview() {
+    SwapMeetTheme {
+        TradeDetailScreen(
+            trade = previewPendingTrade,
+            targetListing = previewCoiloverListing,
+            resolvedListings = previewResolvedListings,
+            onBack = {},
+            onAccept = {},
+            onDecline = {},
+            onComplete = {},
+            onAbandon = {},
+            onRate = { _, _ -> },
+            onCounter = {},
+            currentUserId = "user1",
+        )
+    }
+}
+
+@Preview(showBackground = true, showSystemUi = true)
+@Composable
+fun TradeDetailAcceptedPreview() {
+    SwapMeetTheme {
+        TradeDetailScreen(
+            trade = previewPendingTrade.copy(status = TradeStatus.Accepted),
+            targetListing = previewCoiloverListing,
+            resolvedListings = previewResolvedListings,
+            onBack = {},
+            onAccept = {},
+            onDecline = {},
+            onComplete = {},
+            onAbandon = {},
+            onRate = { _, _ -> },
+            onOpenChat = {},
+            currentUserId = "user1",
+        )
+    }
 }
 

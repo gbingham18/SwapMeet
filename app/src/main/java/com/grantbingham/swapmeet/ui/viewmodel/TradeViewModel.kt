@@ -3,17 +3,24 @@ package com.grantbingham.swapmeet.ui.viewmodel
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.grantbingham.swapmeet.data.AuthState
 import com.grantbingham.swapmeet.data.FirestoreTradeRepository
 import com.grantbingham.swapmeet.data.StorageRepository
 import com.grantbingham.swapmeet.data.TradeRepository
 import com.grantbingham.swapmeet.data.UserSession
 import com.grantbingham.swapmeet.model.Trade
 import com.grantbingham.swapmeet.model.TradeStatus
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -21,20 +28,37 @@ import kotlinx.coroutines.launch
 class TradeViewModel(
     private val repository: TradeRepository = FirestoreTradeRepository(),
     private val storageRepository: StorageRepository = StorageRepository(),
-    val userId: String = UserSession.currentUserId,
+    private val overrideUserId: String? = null,
 ) : ViewModel() {
+
+    val userId: String
+        get() = overrideUserId ?: UserSession.currentUserId
+
+    // Rebuild trade listeners whenever the signed-in user changes: a listener
+    // captured at ViewModel construction keeps the old user's UID, and Firestore
+    // permanently cancels listeners that hit PERMISSION_DENIED during sign-out.
+    private val userIdFlow: Flow<String?> = overrideUserId?.let { flowOf(it) }
+        ?: UserSession.authState
+            .map { (it as? AuthState.SignedIn)?.user?.id }
+            .distinctUntilChanged()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun tradesFor(source: (String) -> Flow<List<Trade>>): Flow<List<Trade>> =
+        userIdFlow.flatMapLatest { uid ->
+            if (uid == null) flowOf(emptyList()) else source(uid)
+        }
 
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading
 
-    val incomingTrades: StateFlow<List<Trade>> = repository.getIncomingTrades(userId)
+    val incomingTrades: StateFlow<List<Trade>> = tradesFor(repository::getIncomingTrades)
         .onEach { _isLoading.value = false }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val outgoingTrades: StateFlow<List<Trade>> = repository.getOutgoingTrades(userId)
+    val outgoingTrades: StateFlow<List<Trade>> = tradesFor(repository::getOutgoingTrades)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val archivedTrades: StateFlow<List<Trade>> = repository.getArchivedTrades(userId)
+    val archivedTrades: StateFlow<List<Trade>> = tradesFor(repository::getArchivedTrades)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val _isSubmitting = MutableStateFlow(false)

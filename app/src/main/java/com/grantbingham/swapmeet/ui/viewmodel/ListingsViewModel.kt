@@ -79,7 +79,7 @@ class ListingsViewModel(
                 )
                 val existingListing = repository.getListingById(listing.id)
                 val locationChanged = existingListing?.location != listing.location
-                val geocoded = if (locationChanged && listing.location.isNotBlank()) {
+                val geocoded = if (locationChanged && listing.location.isNotBlank() && listing.latitude == null) {
                     geocodingRepository.geocode(context, listing.location)
                 } else {
                     null
@@ -87,8 +87,8 @@ class ListingsViewModel(
                 repository.updateListing(
                     listing.copy(
                         photoUrls = uploadedUrls,
-                        latitude = geocoded?.latitude ?: existingListing?.latitude ?: listing.latitude,
-                        longitude = geocoded?.longitude ?: existingListing?.longitude ?: listing.longitude,
+                        latitude = geocoded?.latitude ?: listing.latitude ?: existingListing?.latitude,
+                        longitude = geocoded?.longitude ?: listing.longitude ?: existingListing?.longitude,
                     )
                 )
 

@@ -41,11 +41,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.grantbingham.swapmeet.data.UserSession
 import com.grantbingham.swapmeet.model.Message
 import com.grantbingham.swapmeet.model.Trade
 import com.grantbingham.swapmeet.model.TradeStatus
+import com.grantbingham.swapmeet.ui.previews.previewChatMessages
+import com.grantbingham.swapmeet.ui.theme.SwapMeetTheme
 import com.grantbingham.swapmeet.ui.viewmodel.MessageViewModel
 import kotlinx.coroutines.flow.StateFlow
 
@@ -302,6 +305,56 @@ internal fun ChatBubble(
                 style = MaterialTheme.typography.bodyMedium,
                 color = textColor,
             )
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun ChatBubblePreview() {
+    SwapMeetTheme {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            previewChatMessages.forEach { message ->
+                ChatBubble(
+                    message = message,
+                    isMine = message.senderId == "me",
+                )
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun ChatInputBarPreview() {
+    SwapMeetTheme {
+        Surface(
+            tonalElevation = 3.dp,
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = "Sounds good, see you there",
+                    onValueChange = {},
+                    placeholder = { Text(text = "Type a message...") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = {}) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Send,
+                        contentDescription = "Send",
+                    )
+                }
+            }
         }
     }
 }

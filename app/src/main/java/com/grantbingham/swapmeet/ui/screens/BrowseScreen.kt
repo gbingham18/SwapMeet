@@ -38,9 +38,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.grantbingham.swapmeet.model.Category
+import com.grantbingham.swapmeet.data.InMemoryListingsRepository
+import com.grantbingham.swapmeet.ui.previews.previewBrowseListings
+import com.grantbingham.swapmeet.ui.theme.SwapMeetTheme
 import com.grantbingham.swapmeet.ui.viewmodel.BrowseViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -54,7 +57,6 @@ fun BrowseScreen(
     val isLoading by viewModel.isLoading.collectAsState()
     val listings by viewModel.listings.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
-    val selectedCategory by viewModel.selectedCategory.collectAsState()
     val locationFilter by viewModel.locationFilter.collectAsState()
     val selectedRadius by viewModel.selectedRadius.collectAsState()
     val locationQuery by viewModel.locationQuery.collectAsState()
@@ -90,31 +92,6 @@ fun BrowseScreen(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         )
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            FilterChip(
-                selected = selectedCategory == null,
-                onClick = { viewModel.selectCategory(null) },
-                label = { Text(text = "All") },
-            )
-            Category.entries.forEach { category ->
-                FilterChip(
-                    selected = selectedCategory == category,
-                    onClick = {
-                        viewModel.selectCategory(
-                            if (selectedCategory == category) null else category
-                        )
-                    },
-                    label = { Text(text = category.name) },
-                )
-            }
-        }
 
         ExposedDropdownMenuBox(
             expanded = locationExpanded && locationSuggestions.isNotEmpty(),
@@ -233,6 +210,19 @@ fun BrowseScreen(
                 }
             )
         }
+    }
+}
+
+@Suppress("ViewModelConstructorInComposable")
+@Preview(showBackground = true)
+@Composable
+fun BrowseScreenPreview() {
+    SwapMeetTheme {
+        BrowseScreen(
+            viewModel = BrowseViewModel(
+                InMemoryListingsRepository(initialBrowseListings = previewBrowseListings),
+            ),
+        )
     }
 }
 

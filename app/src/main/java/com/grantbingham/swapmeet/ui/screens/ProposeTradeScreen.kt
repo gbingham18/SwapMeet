@@ -54,16 +54,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
-import com.grantbingham.swapmeet.model.Category
 import com.grantbingham.swapmeet.model.Condition
 import com.grantbingham.swapmeet.model.Listing
 import com.grantbingham.swapmeet.model.Trade
 import com.grantbingham.swapmeet.model.TradeItem
 import com.grantbingham.swapmeet.model.TradeStatus
+import com.grantbingham.swapmeet.data.GeocodingRepository
+import com.grantbingham.swapmeet.data.InMemoryListingsRepository
+import com.grantbingham.swapmeet.data.StorageRepository
 import com.grantbingham.swapmeet.data.UserSession
+import com.grantbingham.swapmeet.ui.previews.previewEngineListing
+import com.grantbingham.swapmeet.ui.previews.previewUserListings
+import com.grantbingham.swapmeet.ui.theme.SwapMeetTheme
 import com.grantbingham.swapmeet.ui.viewmodel.ListingsViewModel
 import java.util.UUID
 
@@ -373,5 +379,23 @@ private fun SelectableListingCard(
             )
         }
     )
+}
+
+@Suppress("ViewModelConstructorInComposable")
+@Preview(showBackground = true, showSystemUi = true)
+@Composable
+fun ProposeTradeScreenPreview() {
+    SwapMeetTheme {
+        ProposeTradeScreen(
+            listingsViewModel = ListingsViewModel(
+                InMemoryListingsRepository(initialListings = previewUserListings),
+                StorageRepository(),
+                GeocodingRepository(),
+            ),
+            targetListing = previewEngineListing,
+            onBack = {},
+            onSubmit = {},
+        )
+    }
 }
 
