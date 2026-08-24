@@ -41,7 +41,7 @@ fun SwapMeetNavGraph(
 ) {
     NavHost(
         navController = navController,
-        startDestination = ProfileRoute,
+        startDestination = BrowseRoute,
         modifier = modifier,
     ) {
         composable<ProfileRoute> { ProfileScreen() }

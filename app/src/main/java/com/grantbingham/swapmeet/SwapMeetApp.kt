@@ -39,10 +39,10 @@ data class TopLevelRoute(
 )
 
 val topLevelRoutes = listOf(
-    TopLevelRoute("Profile", ProfileRoute, Icons.Default.Person),
     TopLevelRoute("Browse", BrowseRoute, Icons.Default.Search),
     TopLevelRoute("Listings", ListingsRoute, Icons.Default.List),
     TopLevelRoute("Trade", TradeRoute, Icons.Default.SwapHoriz),
+    TopLevelRoute("Profile", ProfileRoute, Icons.Default.Person),
 )
 
 @Composable
@@ -84,6 +84,13 @@ fun SwapMeetApp() {
                                 launchSingleTop = true
                                 restoreState = true
                             }
+                            // restoreState brings back any detail screens that were
+                            // stacked on this tab; a tab tap should always land on
+                            // the tab's root, so pop anything above it.
+                            navController.popBackStack(
+                                route = topLevelRoute.route,
+                                inclusive = false,
+                            )
                         }
                     )
                 }

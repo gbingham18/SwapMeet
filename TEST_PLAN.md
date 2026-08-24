@@ -158,6 +158,6 @@ Legend: ☐ not run · ✅ pass · ❌ fail (note the ticket/fix)
 4. **Delete outgoing trades** — specced, not implemented.
 5. **Radius options** are 5/10/25/50/100 mi (spec said 5/10/100) — arguably better; confirm with client.
 6. **Condition scale** is New/LikeNew/Good/Fair/Poor vs spec's New/VeryGood/Good/Fair — confirm wording.
-7. **App opens on the Profile tab**, not Browse — spec implies discovery-first; one-line change if desired.
+7. ~~App opens on the Profile tab~~ — fixed: Browse is now the start destination and first tab.
 8. **Categories are car-parts specific** (Engine, Transmission, …) — confirm that's the intended market.
 9. **Chat messages have no timestamps** and an empty chat is a blank screen.
