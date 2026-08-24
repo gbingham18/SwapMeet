@@ -2,6 +2,7 @@ package com.grantbingham.swapmeet.ui.screens
 
 import android.net.Uri
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Visibility
@@ -39,13 +41,26 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 import coil3.compose.AsyncImage
 import com.grantbingham.swapmeet.R
 import com.grantbingham.swapmeet.model.Condition
@@ -195,14 +210,22 @@ private fun PhotoCarousel(photoUrls: List<String>) {
         val pagerState = rememberPagerState(pageCount = { photoUrls.size })
         Box(content = {
             HorizontalPager(state = pagerState, pageContent = { page ->
-                AsyncImage(
-                    model = Uri.parse(photoUrls[page]),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(260.dp),
-                    contentScale = ContentScale.Crop,
-                )
+                val url = photoUrls[page]
+                if (isVideoUrl(url)) {
+                    VideoPage(
+                        url = url,
+                        isCurrentPage = pagerState.currentPage == page,
+                    )
+                } else {
+                    AsyncImage(
+                        model = Uri.parse(url),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(260.dp),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
             })
             if (photoUrls.size > 1) {
                 Text(
@@ -215,6 +238,75 @@ private fun PhotoCarousel(photoUrls: List<String>) {
             }
         })
     }
+}
+
+// Uploaded media are keyed by file extension in the storage path, which
+// survives in the download URL ahead of the query string.
+private val videoExtensions = setOf("mp4", "webm", "mov", "3gp", "mkv")
+
+private fun isVideoUrl(url: String): Boolean {
+    val path = Uri.parse(url).lastPathSegment ?: url.substringBefore('?')
+    return path.substringAfterLast('.', "").lowercase() in videoExtensions
+}
+
+@Composable
+private fun VideoPage(url: String, isCurrentPage: Boolean) {
+    var playRequested by remember { mutableStateOf(false) }
+
+    // The pager keeps neighboring pages composed, so without this the audio
+    // would keep playing after the user swipes to another photo.
+    LaunchedEffect(isCurrentPage) {
+        if (!isCurrentPage) playRequested = false
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(260.dp),
+        contentAlignment = Alignment.Center,
+        content = {
+            if (playRequested) {
+                InlineVideoPlayer(url = url)
+            } else {
+                AsyncImage(
+                    model = Uri.parse(url),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable { playRequested = true },
+                    contentScale = ContentScale.Crop,
+                )
+                Icon(
+                    imageVector = Icons.Default.PlayCircle,
+                    contentDescription = "Play video",
+                    modifier = Modifier.size(64.dp),
+                    tint = Color.White.copy(alpha = 0.9f),
+                )
+            }
+        },
+    )
+}
+
+@androidx.annotation.OptIn(UnstableApi::class)
+@Composable
+private fun InlineVideoPlayer(url: String) {
+    val context = LocalContext.current
+    val exoPlayer = remember(url) {
+        ExoPlayer.Builder(context).build().apply {
+            setMediaItem(MediaItem.fromUri(url))
+            prepare()
+            playWhenReady = true
+        }
+    }
+    DisposableEffect(exoPlayer) {
+        onDispose { exoPlayer.release() }
+    }
+    AndroidView(
+        factory = { viewContext ->
+            PlayerView(viewContext).apply { player = exoPlayer }
+        },
+        modifier = Modifier.fillMaxSize(),
+    )
 }
 
 @Composable

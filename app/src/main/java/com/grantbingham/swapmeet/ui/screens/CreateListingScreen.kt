@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.grantbingham.swapmeet.data.GeocodingRepository
 import com.grantbingham.swapmeet.data.GeocodingResult
+import com.grantbingham.swapmeet.data.StorageRepository
 import com.grantbingham.swapmeet.model.Condition
 import com.grantbingham.swapmeet.model.Listing
 import com.grantbingham.swapmeet.ui.previews.previewCoiloverListing
@@ -117,17 +118,33 @@ fun CreateListingScreen(
         }
     }
 
+    var oversizedVideoRejected by remember { mutableStateOf(false) }
+
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 5),
         onResult = { uris ->
-            val newUris = uris.map { it.toString() }
-            photoUris = (photoUris + newUris).take(5)
+            val (tooLarge, accepted) = uris.partition { uri ->
+                val mimeType = context.contentResolver.getType(uri)
+                mimeType?.startsWith("video/") == true &&
+                    StorageRepository.mediaSizeBytes(context, uri) > StorageRepository.MAX_VIDEO_BYTES
+            }
+            if (tooLarge.isNotEmpty()) oversizedVideoRejected = true
+            photoUris = (photoUris + accepted.map { it.toString() }).take(5)
         },
     )
 
-    val isValid = title.isNotBlank() && description.isNotBlank() && locationResult != null
+    val isValid = title.isNotBlank() && locationResult != null
 
     val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(oversizedVideoRejected) {
+        if (oversizedVideoRejected) {
+            snackbarHostState.showSnackbar(
+                message = "Videos must be 100 MB or smaller.",
+            )
+            oversizedVideoRejected = false
+        }
+    }
 
     LaunchedEffect(saveFailed) {
         if (saveFailed) {
@@ -214,7 +231,7 @@ fun CreateListingScreen(
                                             .clickable {
                                                 photoPickerLauncher.launch(
                                                     PickVisualMediaRequest(
-                                                        ActivityResultContracts.PickVisualMedia.ImageOnly,
+                                                        ActivityResultContracts.PickVisualMedia.ImageAndVideo,
                                                     )
                                                 )
                                             },
@@ -256,7 +273,7 @@ fun CreateListingScreen(
                     OutlinedTextField(
                         value = description,
                         onValueChange = { description = it },
-                        label = { Text(text = "Description") },
+                        label = { Text(text = "Description (optional)") },
                         minLines = 3,
                         enabled = !isSaving,
                         modifier = Modifier.fillMaxWidth(),
@@ -303,7 +320,21 @@ fun CreateListingScreen(
                             when {
                                 isCheckingLocation -> Text(text = "Checking location…")
                                 locationInvalid -> Text(text = "Couldn't find this location. Try an address, city, or state.")
-                                locationResult != null -> Text(text = "Found: ${locationResult?.displayName}")
+                                locationResult != null -> {
+                                    val found = locationResult?.displayName ?: ""
+                                    if (found.isNotBlank() && found != location) {
+                                        Text(
+                                            text = "Found: $found — tap to use",
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.clickable(
+                                                enabled = !isSaving,
+                                                onClick = { location = found },
+                                            ),
+                                        )
+                                    } else {
+                                        Text(text = "Found: $found")
+                                    }
+                                }
                             }
                         },
                         trailingIcon = {

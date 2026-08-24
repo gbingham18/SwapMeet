@@ -14,6 +14,13 @@ service firebase.storage {
         && request.resource.contentType.matches('image/.*');
     }
 
+    // Videos upload uncompressed; the client rejects >100 MB at pick time
+    // and this is the server-side backstop.
+    function validVideo() {
+      return request.resource.size <= 100 * 1024 * 1024
+        && request.resource.contentType.matches('video/.*');
+    }
+
     match /avatars/{fileName} {
       allow read: if signedIn();
       allow write: if signedIn() && validImage();
@@ -22,7 +29,7 @@ service firebase.storage {
 
     match /listings/{userId}/{fileName} {
       allow read: if signedIn();
-      allow write: if signedIn() && request.auth.uid == userId && validImage();
+      allow write: if signedIn() && request.auth.uid == userId && (validImage() || validVideo());
       allow delete: if signedIn() && request.auth.uid == userId;
     }
 
