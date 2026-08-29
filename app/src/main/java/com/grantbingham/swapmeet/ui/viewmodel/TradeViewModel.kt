@@ -58,9 +58,6 @@ class TradeViewModel(
     val outgoingTrades: StateFlow<List<Trade>> = tradesFor(repository::getOutgoingTrades)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    val archivedTrades: StateFlow<List<Trade>> = tradesFor(repository::getArchivedTrades)
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-
     private val _isSubmitting = MutableStateFlow(false)
     val isSubmitting: StateFlow<Boolean> = _isSubmitting
 
@@ -127,6 +124,12 @@ class TradeViewModel(
     fun declineTrade(tradeId: String) {
         viewModelScope.launch {
             repository.updateTradeStatus(tradeId, TradeStatus.Declined)
+        }
+    }
+
+    fun cancelTrade(tradeId: String) {
+        viewModelScope.launch {
+            repository.updateTradeStatus(tradeId, TradeStatus.Cancelled)
         }
     }
 

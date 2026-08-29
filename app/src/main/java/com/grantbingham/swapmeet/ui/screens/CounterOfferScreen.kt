@@ -170,7 +170,7 @@ fun CounterOfferScreen(
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                                 content = {
                                     Text(
-                                        text = "Countering ${originalTrade.proposerName}'s offer",
+                                        text = "Countering their offer",
                                         style = MaterialTheme.typography.titleSmall,
                                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                                     )

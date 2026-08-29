@@ -20,7 +20,6 @@ class FirestoreTradeRepository : TradeRepository {
     // Countered offers are excluded everywhere: a counter supersedes its parent,
     // so only the head of a negotiation chain appears in the lists.
     private val activeStatuses = setOf(TradeStatus.Pending, TradeStatus.Accepted)
-    private val terminalStatuses = setOf(TradeStatus.Declined, TradeStatus.Completed, TradeStatus.Abandoned)
 
     private fun allUserTrades(userId: String): Flow<List<Trade>> = callbackFlow {
         val registration = collection.whereArrayContains("participants", userId)
@@ -41,13 +40,6 @@ class FirestoreTradeRepository : TradeRepository {
     override fun getOutgoingTrades(userId: String): Flow<List<Trade>> =
         allUserTrades(userId).map { trades ->
             trades.filter { it.proposerId == userId && it.status in activeStatuses }
-        }
-
-    override fun getArchivedTrades(userId: String): Flow<List<Trade>> =
-        allUserTrades(userId).map { trades ->
-            trades.filter {
-                (it.proposerId == userId || it.recipientId == userId) && it.status in terminalStatuses
-            }
         }
 
     override fun getTradeById(id: String): Trade? = cache.find { it.id == id }

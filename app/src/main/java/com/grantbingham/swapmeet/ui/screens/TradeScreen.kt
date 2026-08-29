@@ -37,6 +37,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.grantbingham.swapmeet.data.InMemoryTradeRepository
 import com.grantbingham.swapmeet.model.Trade
 import com.grantbingham.swapmeet.model.TradeStatus
+import com.grantbingham.swapmeet.model.isIdentityRevealed
+import com.grantbingham.swapmeet.model.offeredItemsSummary
+import com.grantbingham.swapmeet.model.otherPartyDisplayName
 import com.grantbingham.swapmeet.ui.previews.previewTrades
 import com.grantbingham.swapmeet.ui.theme.SwapMeetTheme
 import com.grantbingham.swapmeet.ui.viewmodel.TradeViewModel
@@ -48,13 +51,11 @@ fun TradeScreen(
     modifier: Modifier = Modifier,
     viewModel: TradeViewModel = viewModel(),
     onTradeClick: (String) -> Unit = {},
-    incomingDetail: @Composable (Trade) -> Unit = {},
 ) {
     val isLoading by viewModel.isLoading.collectAsState()
     val incoming by viewModel.incomingTrades.collectAsState()
     val outgoing by viewModel.outgoingTrades.collectAsState()
-    val archived by viewModel.archivedTrades.collectAsState()
-    val pagerState = rememberPagerState(pageCount = { 3 })
+    val pagerState = rememberPagerState(pageCount = { 2 })
     val scope = rememberCoroutineScope()
 
     Column(
@@ -73,11 +74,6 @@ fun TradeScreen(
                         onClick = { scope.launch { pagerState.animateScrollToPage(1) } },
                         text = { Text(text = "Outgoing") },
                     )
-                    Tab(
-                        selected = pagerState.currentPage == 2,
-                        onClick = { scope.launch { pagerState.animateScrollToPage(2) } },
-                        text = { Text(text = "Archive") },
-                    )
                 }
             )
 
@@ -85,48 +81,21 @@ fun TradeScreen(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize(),
                 pageContent = { page ->
-                    if (page == 0) {
-                        IncomingTradeQueue(
-                            trades = incoming,
-                            isLoading = isLoading,
-                            incomingDetail = incomingDetail,
-                        )
-                    } else {
-                        val trades = if (page == 1) outgoing else archived
-                        val emptyMessage =
-                            if (page == 1) "No outgoing trade offers" else "No archived trades"
-                        TradeList(
-                            trades = trades,
-                            emptyMessage = emptyMessage,
-                            currentUserId = viewModel.userId,
-                            onTradeClick = onTradeClick,
-                            isLoading = isLoading,
-                        )
-                    }
+                    GroupedTradeList(
+                        trades = if (page == 0) incoming else outgoing,
+                        emptyMessage = if (page == 0) {
+                            "No incoming trade offers"
+                        } else {
+                            "No outgoing trade offers"
+                        },
+                        currentUserId = viewModel.userId,
+                        onTradeClick = onTradeClick,
+                        isLoading = isLoading,
+                    )
                 }
             )
         }
     )
-}
-
-/**
- * The Incoming tab: a one-at-a-time queue. Only the oldest trade still in the
- * incoming list (by creation time) is shown, in full detail via [incomingDetail].
- * The next trade appears only once the current one leaves the incoming list
- * (declined, countered, or — after being accepted — completed/abandoned).
- */
-@Composable
-private fun IncomingTradeQueue(
-    trades: List<Trade>,
-    isLoading: Boolean,
-    incomingDetail: @Composable (Trade) -> Unit,
-) {
-    val first = trades.minByOrNull { it.createdAt }
-    when {
-        isLoading -> LoadingBox()
-        first == null -> EmptyTradesMessage(message = "No incoming trade offers")
-        else -> incomingDetail(first)
-    }
 }
 
 @Composable
@@ -162,8 +131,14 @@ private fun EmptyTradesMessage(message: String) {
     )
 }
 
+/**
+ * Trades grouped by the listing being asked for: on Incoming that is the
+ * caller's own item other users want, on Outgoing it is the item the caller
+ * wants. Every offer for the same item sits under one header so they can be
+ * compared side by side.
+ */
 @Composable
-private fun TradeList(
+private fun GroupedTradeList(
     trades: List<Trade>,
     emptyMessage: String,
     currentUserId: String,
@@ -175,20 +150,62 @@ private fun TradeList(
     } else if (trades.isEmpty()) {
         EmptyTradesMessage(message = emptyMessage)
     } else {
+        val groups = trades
+            .groupBy { it.targetListingId }
+            .values
+            .sortedByDescending { group -> group.maxOf { it.createdAt } }
         LazyColumn(
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = {
-                items(trades) { trade ->
-                    TradeCard(
-                        trade = trade,
-                        currentUserId = currentUserId,
-                        onClick = { onTradeClick(trade.id) },
-                    )
+                groups.forEach { group ->
+                    item(key = "header-${group.first().targetListingId}") {
+                        TradeGroupHeader(
+                            title = group.first().targetListingTitle,
+                            count = group.size,
+                        )
+                    }
+                    items(group.sortedBy { it.createdAt }, key = { it.id }) { trade ->
+                        TradeCard(
+                            trade = trade,
+                            currentUserId = currentUserId,
+                            onClick = { onTradeClick(trade.id) },
+                        )
+                    }
                 }
             }
         )
     }
+}
+
+@Composable
+private fun TradeGroupHeader(
+    title: String,
+    count: Int,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+        content = {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Text(
+                text = if (count == 1) "1 offer" else "$count offers",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+    )
 }
 
 @Composable
@@ -198,7 +215,13 @@ private fun TradeCard(
     onClick: () -> Unit,
 ) {
     val isIncoming = trade.recipientId == currentUserId
-    val otherPartyName = if (isIncoming) trade.proposerName else trade.recipientName
+    // While the trade is anonymous the other party's name carries no
+    // information, so the card leads with the offered items instead.
+    val title = if (trade.isIdentityRevealed()) {
+        trade.otherPartyDisplayName(currentUserId)
+    } else {
+        trade.offeredItemsSummary()
+    }
 
     Card(
         onClick = onClick,
@@ -214,8 +237,11 @@ private fun TradeCard(
                         verticalAlignment = Alignment.CenterVertically,
                         content = {
                             Text(
-                                text = otherPartyName,
+                                text = title,
                                 style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
                             )
                             TradeStatusBadge(status = trade.status)
                         }
@@ -226,7 +252,7 @@ private fun TradeCard(
                                 "Countered your offer for ${trade.targetListingTitle}"
                             trade.parentTradeId != null ->
                                 "You countered their offer for ${trade.targetListingTitle}"
-                            isIncoming -> "Wants your ${trade.targetListingTitle}"
+                            isIncoming -> "Offered for your ${trade.targetListingTitle}"
                             else -> "You offered for ${trade.targetListingTitle}"
                         },
                         style = MaterialTheme.typography.bodyMedium,
@@ -254,6 +280,7 @@ fun TradeStatusBadge(status: TradeStatus) {
         TradeStatus.Accepted -> "Accepted"
         TradeStatus.Declined -> "Declined"
         TradeStatus.Countered -> "Countered"
+        TradeStatus.Cancelled -> "Cancelled"
         TradeStatus.Completed -> "Completed"
         TradeStatus.Abandoned -> "Abandoned"
     }
@@ -262,6 +289,7 @@ fun TradeStatusBadge(status: TradeStatus) {
         TradeStatus.Accepted -> MaterialTheme.colorScheme.tertiary
         TradeStatus.Declined -> MaterialTheme.colorScheme.error
         TradeStatus.Countered -> MaterialTheme.colorScheme.secondary
+        TradeStatus.Cancelled -> MaterialTheme.colorScheme.error
         TradeStatus.Completed -> MaterialTheme.colorScheme.tertiary
         TradeStatus.Abandoned -> MaterialTheme.colorScheme.error
     }

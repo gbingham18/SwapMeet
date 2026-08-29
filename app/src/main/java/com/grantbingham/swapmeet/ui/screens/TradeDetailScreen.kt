@@ -52,6 +52,7 @@ import com.grantbingham.swapmeet.model.Listing
 import com.grantbingham.swapmeet.model.Trade
 import com.grantbingham.swapmeet.model.TradeItem
 import com.grantbingham.swapmeet.model.TradeStatus
+import com.grantbingham.swapmeet.model.otherPartyDisplayName
 import com.grantbingham.swapmeet.ui.previews.previewCoiloverListing
 import com.grantbingham.swapmeet.ui.previews.previewPendingTrade
 import com.grantbingham.swapmeet.ui.previews.previewResolvedListings
@@ -72,6 +73,7 @@ fun TradeDetailScreen(
     modifier: Modifier = Modifier,
     onOpenChat: (() -> Unit)? = null,
     onCounter: (() -> Unit)? = null,
+    onCancel: (() -> Unit)? = null,
     currentUserId: String = com.grantbingham.swapmeet.data.UserSession.currentUserId,
 ) {
     Scaffold(
@@ -104,6 +106,7 @@ fun TradeDetailScreen(
                 onRate = onRate,
                 onOpenChat = onOpenChat,
                 onCounter = onCounter,
+                onCancel = onCancel,
                 currentUserId = currentUserId,
                 modifier = Modifier.padding(innerPadding),
             )
@@ -113,9 +116,7 @@ fun TradeDetailScreen(
 
 /**
  * The full trade detail body (scrollable content plus the status-dependent action
- * bar), without any app bar. Rendered inside [TradeDetailScreen]'s Scaffold on the
- * detail route, and inline in the Incoming tab where the one-at-a-time queue shows
- * the oldest trade in full instead of a summary card.
+ * bar), without any app bar. Rendered inside [TradeDetailScreen]'s Scaffold.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -131,9 +132,11 @@ fun TradeDetailContent(
     modifier: Modifier = Modifier,
     onOpenChat: (() -> Unit)? = null,
     onCounter: (() -> Unit)? = null,
+    onCancel: (() -> Unit)? = null,
     currentUserId: String = com.grantbingham.swapmeet.data.UserSession.currentUserId,
 ) {
     val isRecipient = trade.recipientId == currentUserId
+    val otherPartyName = trade.otherPartyDisplayName(currentUserId)
 
     // In a counter the proposer/recipient roles are flipped but the goods are
     // not: the target still belongs to the counter's proposer (they own the
@@ -161,6 +164,28 @@ fun TradeDetailContent(
     var showCompleteDialog by remember { mutableStateOf(false) }
     var showAbandonDialog by remember { mutableStateOf(false) }
     var showRatingDialog by remember { mutableStateOf(false) }
+    var showCancelDialog by remember { mutableStateOf(false) }
+
+    if (showCancelDialog && onCancel != null) {
+        AlertDialog(
+            onDismissRequest = { showCancelDialog = false },
+            title = { Text(text = "Cancel Trade") },
+            text = { Text(text = "Cancel this trade offer? The other trader will no longer be able to accept it.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showCancelDialog = false
+                    onCancel()
+                }) {
+                    Text(text = "Cancel Trade")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCancelDialog = false }) {
+                    Text(text = "Keep Offer")
+                }
+            },
+        )
+    }
 
     if (showCompleteDialog) {
         AlertDialog(
@@ -238,7 +263,7 @@ fun TradeDetailContent(
                         verticalAlignment = Alignment.CenterVertically,
                         content = {
                             Text(
-                                text = if (isRecipient) "From ${trade.proposerName}" else "To ${trade.recipientName}",
+                                text = if (isRecipient) "From $otherPartyName" else "To $otherPartyName",
                                 style = MaterialTheme.typography.titleMedium,
                             )
                             TradeStatusBadge(status = trade.status)
@@ -254,9 +279,9 @@ fun TradeDetailContent(
                             content = {
                                 Text(
                                     text = if (isRecipient) {
-                                        "${trade.proposerName} countered your offer"
+                                        "Your offer was countered"
                                     } else {
-                                        "You countered — waiting for ${trade.recipientName}"
+                                        "You countered — waiting for a response"
                                     },
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -320,6 +345,20 @@ fun TradeDetailContent(
 
             when (trade.status) {
                 TradeStatus.Pending -> {
+                    if (!isRecipient && onCancel != null) {
+                        Surface(
+                            tonalElevation = 3.dp,
+                            content = {
+                                OutlinedButton(
+                                    onClick = { showCancelDialog = true },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    content = { Text(text = "Cancel Trade") }
+                                )
+                            }
+                        )
+                    }
                     if (isRecipient) {
                         Surface(
                             tonalElevation = 3.dp,

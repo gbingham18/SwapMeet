@@ -10,7 +10,6 @@ import kotlinx.coroutines.flow.map
 interface TradeRepository {
     fun getIncomingTrades(userId: String): Flow<List<Trade>>
     fun getOutgoingTrades(userId: String): Flow<List<Trade>>
-    fun getArchivedTrades(userId: String): Flow<List<Trade>>
     fun getTradeById(id: String): Trade?
     suspend fun addTrade(trade: Trade)
     suspend fun updateTradeStatus(tradeId: String, status: TradeStatus)
@@ -23,7 +22,6 @@ class InMemoryTradeRepository(
     private val _trades = MutableStateFlow(initialTrades)
 
     private val activeStatuses = setOf(TradeStatus.Pending, TradeStatus.Accepted)
-    private val terminalStatuses = setOf(TradeStatus.Declined, TradeStatus.Completed, TradeStatus.Abandoned)
 
     override fun getIncomingTrades(userId: String): Flow<List<Trade>> =
         _trades.asStateFlow().map { trades ->
@@ -33,14 +31,6 @@ class InMemoryTradeRepository(
     override fun getOutgoingTrades(userId: String): Flow<List<Trade>> =
         _trades.asStateFlow().map { trades ->
             trades.filter { it.proposerId == userId && it.status in activeStatuses }
-        }
-
-    override fun getArchivedTrades(userId: String): Flow<List<Trade>> =
-        _trades.asStateFlow().map { trades ->
-            trades.filter {
-                (it.proposerId == userId || it.recipientId == userId) &&
-                    it.status in terminalStatuses
-            }
         }
 
     override fun getTradeById(id: String): Trade? =

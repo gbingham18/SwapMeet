@@ -33,13 +33,14 @@ exports.onTradeCreated = onDocumentCreated("trades/{tradeId}", async (event) => 
   if (!trade) return;
 
   const recipientId = trade.recipientId;
-  const proposerName = trade.proposerName || "Someone";
   const targetTitle = trade.targetListingTitle || "your item";
 
+  // Names stay hidden until a trade is accepted, so the offer
+  // notification never identifies the proposer.
   await sendPushToUser(
     recipientId,
     "New Trade Offer",
-    `${proposerName} wants to trade for ${targetTitle}`,
+    `Someone wants to trade for ${targetTitle}`,
     { type: "trade", targetId: event.params.tradeId }
   );
 });
@@ -57,6 +58,8 @@ exports.onTradeUpdated = onDocumentUpdated("trades/{tradeId}", async (event) => 
   let title;
   let body;
 
+  // Names stay hidden until a trade is accepted: only the Accepted and
+  // Completed notifications may identify the other party.
   if (newStatus === "Accepted") {
     recipientUserId = after.proposerId;
     title = "Trade Accepted";
@@ -64,11 +67,15 @@ exports.onTradeUpdated = onDocumentUpdated("trades/{tradeId}", async (event) => 
   } else if (newStatus === "Declined") {
     recipientUserId = after.proposerId;
     title = "Trade Declined";
-    body = `${after.recipientName} declined your trade for ${after.targetListingTitle}`;
+    body = `Your trade offer for ${after.targetListingTitle} was declined`;
   } else if (newStatus === "Countered") {
     recipientUserId = after.proposerId;
     title = "Counter Offer";
-    body = `${after.recipientName} sent a counter offer for ${after.targetListingTitle}`;
+    body = `You received a counter offer for ${after.targetListingTitle}`;
+  } else if (newStatus === "Cancelled") {
+    recipientUserId = after.recipientId;
+    title = "Trade Cancelled";
+    body = `A trade offer for ${after.targetListingTitle} was cancelled`;
   } else if (newStatus === "Completed") {
     const otherUserId = after.proposerId;
     const otherName = after.proposerName;
