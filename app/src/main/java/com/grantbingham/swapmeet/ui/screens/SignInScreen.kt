@@ -76,7 +76,12 @@ fun SignInScreen(modifier: Modifier = Modifier) {
                     Text(text = "Enter your email address and we'll send you a reset link.")
                     OutlinedTextField(
                         value = resetEmail,
-                        onValueChange = { resetEmail = it },
+                        onValueChange = {
+                            resetEmail = it
+                            // Editing the address invalidates the last result;
+                            // drop the stale message so a fresh send is obvious.
+                            resetMessage = null
+                        },
                         label = { Text(text = "Email") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -207,7 +212,11 @@ fun SignInScreen(modifier: Modifier = Modifier) {
         if (!isSignUp) {
             TextButton(
                 onClick = {
-                    resetEmail = email
+                    // Prefill from the sign-in field but never wipe an address
+                    // the user already typed into the reset dialog.
+                    if (resetEmail.isBlank()) {
+                        resetEmail = email
+                    }
                     resetMessage = null
                     showForgotPassword = true
                 },
