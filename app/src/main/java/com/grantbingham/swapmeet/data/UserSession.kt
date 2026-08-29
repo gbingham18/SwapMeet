@@ -56,6 +56,9 @@ object UserSession {
     suspend fun sendPasswordResetEmail(email: String): Result<Unit> =
         repository.sendPasswordResetEmail(email)
 
+    suspend fun changePassword(currentPassword: String, newPassword: String): Result<Unit> =
+        repository.changePassword(currentPassword, newPassword)
+
     fun rateUser(userId: String, rating: Float) {
         scope.launch {
             repository.rateUser(userId, rating)

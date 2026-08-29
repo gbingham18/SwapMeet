@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import com.grantbingham.swapmeet.MainActivity
 import com.grantbingham.swapmeet.model.User
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.messaging.FirebaseMessaging
@@ -142,6 +143,21 @@ class UserRepository {
     suspend fun sendPasswordResetEmail(email: String): Result<Unit> {
         return try {
             auth.sendPasswordResetEmail(email).await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun changePassword(currentPassword: String, newPassword: String): Result<Unit> {
+        return try {
+            val user = auth.currentUser ?: throw Exception("Not signed in")
+            val email = user.email ?: throw Exception("No email on this account")
+            // Firebase requires a recent sign-in before allowing a password
+            // change, so verify the current password via reauthentication first.
+            val credential = EmailAuthProvider.getCredential(email, currentPassword)
+            user.reauthenticate(credential).await()
+            user.updatePassword(newPassword).await()
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)

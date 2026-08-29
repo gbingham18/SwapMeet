@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Star
@@ -49,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -60,7 +62,10 @@ import com.grantbingham.swapmeet.ui.theme.SwapMeetTheme
 import kotlinx.coroutines.launch
 
 @Composable
-fun ProfileScreen(modifier: Modifier = Modifier) {
+fun ProfileScreen(
+    modifier: Modifier = Modifier,
+    onShowTerms: (() -> Unit)? = null,
+) {
     val authState by UserSession.authState.collectAsState()
     val user = (authState as? AuthState.SignedIn)?.user ?: return
 
@@ -70,6 +75,10 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
     var isUploadingPhoto by remember { mutableStateOf(false) }
     var isSavingProfile by remember { mutableStateOf(false) }
     var profileError by remember { mutableStateOf<String?>(null) }
+    var showChangePasswordDialog by remember { mutableStateOf(false) }
+    var isChangingPassword by remember { mutableStateOf(false) }
+    var passwordError by remember { mutableStateOf<String?>(null) }
+    var showPasswordChanged by remember { mutableStateOf(false) }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
@@ -107,6 +116,45 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
             },
             error = profileError,
             isSaving = isSavingProfile,
+        )
+    }
+
+    if (showChangePasswordDialog) {
+        ChangePasswordDialog(
+            onDismiss = {
+                showChangePasswordDialog = false
+                passwordError = null
+            },
+            onChangePassword = { currentPassword, newPassword ->
+                scope.launch {
+                    isChangingPassword = true
+                    passwordError = null
+                    val result = UserSession.changePassword(currentPassword, newPassword)
+                    isChangingPassword = false
+                    result.onSuccess {
+                        showChangePasswordDialog = false
+                        showPasswordChanged = true
+                    }
+                    result.onFailure { e ->
+                        passwordError = e.localizedMessage ?: "Could not change password"
+                    }
+                }
+            },
+            error = passwordError,
+            isChanging = isChangingPassword,
+        )
+    }
+
+    if (showPasswordChanged) {
+        AlertDialog(
+            onDismissRequest = { showPasswordChanged = false },
+            title = { Text(text = "Password Updated") },
+            text = { Text(text = "Your password has been changed.") },
+            confirmButton = {
+                TextButton(onClick = { showPasswordChanged = false }) {
+                    Text(text = "OK")
+                }
+            },
         )
     }
 
@@ -201,11 +249,120 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
         Spacer(modifier = Modifier.height(8.dp))
 
         OutlinedButton(
+            onClick = { showChangePasswordDialog = true },
+            modifier = Modifier.fillMaxWidth(),
+            content = {
+                Icon(
+                    imageVector = Icons.Default.Lock,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.size(8.dp))
+                Text(text = "Change Password")
+            }
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        OutlinedButton(
             onClick = { UserSession.signOut() },
             modifier = Modifier.fillMaxWidth(),
             content = { Text(text = "Sign Out") },
         )
+
+        if (onShowTerms != null) {
+            Spacer(modifier = Modifier.height(16.dp))
+
+            TextButton(
+                onClick = onShowTerms,
+                content = { Text(text = "Terms & Conditions") },
+            )
+        }
     }
+}
+
+@Composable
+internal fun ChangePasswordDialog(
+    onDismiss: () -> Unit,
+    onChangePassword: (currentPassword: String, newPassword: String) -> Unit,
+    error: String? = null,
+    isChanging: Boolean = false,
+) {
+    var currentPassword by remember { mutableStateOf("") }
+    var newPassword by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+
+    val isValid = currentPassword.isNotBlank() &&
+        newPassword.length >= 6 &&
+        confirmPassword == newPassword
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = "Change Password") },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                OutlinedTextField(
+                    value = currentPassword,
+                    onValueChange = { currentPassword = it },
+                    label = { Text(text = "Current password") },
+                    singleLine = true,
+                    enabled = !isChanging,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = newPassword,
+                    onValueChange = { newPassword = it },
+                    label = { Text(text = "New password") },
+                    singleLine = true,
+                    enabled = !isChanging,
+                    visualTransformation = PasswordVisualTransformation(),
+                    supportingText = { Text(text = "At least 6 characters") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = confirmPassword,
+                    onValueChange = { confirmPassword = it },
+                    label = { Text(text = "Confirm new password") },
+                    singleLine = true,
+                    enabled = !isChanging,
+                    visualTransformation = PasswordVisualTransformation(),
+                    isError = confirmPassword.isNotEmpty() && confirmPassword != newPassword,
+                    supportingText = if (confirmPassword.isNotEmpty() && confirmPassword != newPassword) {
+                        { Text(text = "Passwords don't match") }
+                    } else {
+                        null
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (error != null) {
+                    Text(
+                        text = error,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onChangePassword(currentPassword, newPassword) },
+                enabled = isValid && !isChanging,
+            ) {
+                Text(text = if (isChanging) "Changing..." else "Change")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !isChanging,
+            ) {
+                Text(text = "Cancel")
+            }
+        },
+    )
 }
 
 @Composable
@@ -418,6 +575,17 @@ fun EditProfileDialogPreview() {
             user = previewUser,
             onDismiss = {},
             onSave = { _, _, _ -> },
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun ChangePasswordDialogPreview() {
+    SwapMeetTheme {
+        ChangePasswordDialog(
+            onDismiss = {},
+            onChangePassword = { _, _ -> },
         )
     }
 }

@@ -3,6 +3,7 @@ package com.grantbingham.swapmeet.ui.navigation
 import kotlinx.serialization.Serializable
 
 @Serializable data object ProfileRoute
+@Serializable data object TermsRoute
 @Serializable data object BrowseRoute
 @Serializable data object ListingsRoute
 @Serializable data object TradeRoute
