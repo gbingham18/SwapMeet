@@ -97,11 +97,12 @@ Legend: ☐ not run · ✅ pass · ❌ fail (note the ticket/fix)
 
 | # | Test | Acceptance criteria |
 |---|------|---------------------|
-| 6.1 | ☐ A proposes a trade with 2 listed items + 1 unlisted item (photo) + message | Appears in A's Outgoing and B's Incoming within seconds; B gets a push notification |
+| 6.1 | ☐ A proposes a trade with 2 listed items + 1 unlisted item (photo) + a cash amount + message | Appears in A's Outgoing and B's Incoming within seconds; B gets a push notification |
 | 6.2 | ☐ B taps the notification | App opens deep-linked to the trade (test with app in background AND fully killed) |
-| 6.3 | ☐ B opens trade detail | Sees target item, all offered items incl. the unlisted photo, and A's message |
+| 6.3 | ☐ B opens trade detail | Sees target item, all offered items incl. the unlisted photo, the cash amount, and A's message |
 | 6.4 | ☐ B **declines** | Status → Declined on both devices; A notified; trade moves to Archive; no chat possible |
 | 6.5 | ☐ B taps **Message** (there is no Accept or Counter button) | B lands in chat; A notified ("wants to talk about your offer"); status shows "In discussion" on both devices; names revealed to both |
+| 6.6 | ☐ A proposes a **cash-only** offer (no items) | Submit is enabled with only an amount; B's card and detail show the amount |
 | 6.7 | ☐ Open a counter offer created before counters were removed (if any exist) | Still loads; recipient sees Decline / Message |
 | 6.9 | ☐ Trade tab badge | Pending-incoming count shows on the bottom-nav Trade tab and clears appropriately |
 | 6.10 | ☐ Outgoing trade with no response | **Known gap:** spec calls for delete-on-outgoing; not implemented (no UI or repo method). Decide: build it or cut it from the beta scope note |

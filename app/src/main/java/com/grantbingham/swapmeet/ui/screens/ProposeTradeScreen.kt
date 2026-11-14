@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -55,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
@@ -89,6 +91,7 @@ fun ProposeTradeScreen(
     var selectedIds by rememberSaveable { mutableStateOf(listOf<String>()) }
     var message by rememberSaveable { mutableStateOf("") }
     var unlistedPhotoUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var cashInput by rememberSaveable { mutableStateOf("") }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
@@ -96,7 +99,9 @@ fun ProposeTradeScreen(
     )
 
     val hasUnlistedItem = unlistedPhotoUri != null
-    val isValid = selectedIds.isNotEmpty() || hasUnlistedItem
+    val cashAmount = cashInput.toIntOrNull() ?: 0
+    // Cash on its own is a valid offer: no items required.
+    val isValid = selectedIds.isNotEmpty() || hasUnlistedItem || cashAmount > 0
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -163,6 +168,7 @@ fun ProposeTradeScreen(
                                 targetListingTitle = targetListing.title,
                                 message = message,
                                 status = TradeStatus.Pending,
+                                cashAmount = cashAmount,
                             )
                             onSubmit(trade)
                         },
@@ -315,6 +321,29 @@ fun ProposeTradeScreen(
                                 )
                             }
                         }
+                    )
+
+                    HorizontalDivider()
+
+                    Text(
+                        text = "Add cash",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        text = "Offer money with your items, or on its own. You settle up in person.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = cashInput,
+                        onValueChange = { input ->
+                            cashInput = input.filter { it.isDigit() }.trimStart('0').take(7)
+                        },
+                        label = { Text(text = "Amount (optional)") },
+                        prefix = { Text(text = "$") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
                     )
 
                     HorizontalDivider()

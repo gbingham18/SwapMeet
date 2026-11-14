@@ -77,6 +77,7 @@ private fun DocumentSnapshot.toTrade(): Trade? {
             status = getString("status")?.let { TradeStatus.valueOf(it) } ?: TradeStatus.Pending,
             parentTradeId = getString("parentTradeId"),
             createdAt = getLong("createdAt") ?: 0L,
+            cashAmount = getLong("cashAmount")?.toInt() ?: 0,
         )
     } catch (e: Exception) {
         null
@@ -101,5 +102,6 @@ private fun Trade.toFirestoreMap(): Map<String, Any?> = hashMapOf(
     "status" to status.name,
     "parentTradeId" to parentTradeId,
     "createdAt" to createdAt,
+    "cashAmount" to cashAmount,
     "participants" to listOf(proposerId, recipientId),
 )

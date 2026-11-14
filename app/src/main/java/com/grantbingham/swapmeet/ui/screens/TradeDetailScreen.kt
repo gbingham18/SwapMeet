@@ -52,6 +52,7 @@ import com.grantbingham.swapmeet.model.Listing
 import com.grantbingham.swapmeet.model.Trade
 import com.grantbingham.swapmeet.model.TradeItem
 import com.grantbingham.swapmeet.model.TradeStatus
+import com.grantbingham.swapmeet.model.cashLabel
 import com.grantbingham.swapmeet.model.otherPartyDisplayName
 import com.grantbingham.swapmeet.ui.previews.previewCoiloverListing
 import com.grantbingham.swapmeet.ui.previews.previewPendingTrade
@@ -318,6 +319,18 @@ fun TradeDetailContent(
                         } else {
                             UnlistedItemCard(item = item)
                         }
+                    }
+                    if (trade.cashAmount > 0) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            content = {
+                                Text(
+                                    text = "${trade.cashLabel()} cash",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    modifier = Modifier.padding(12.dp),
+                                )
+                            }
+                        )
                     }
 
                     if (trade.message.isNotBlank()) {

@@ -34,6 +34,9 @@ data class Trade(
     val status: TradeStatus,
     val parentTradeId: String? = null,
     val createdAt: Long = 0L,
+    // Whole dollars offered alongside (or instead of) items. This is only a
+    // stated offer: the app never moves money.
+    val cashAmount: Int = 0,
 )
 
 /**
@@ -50,13 +53,26 @@ fun Trade.otherPartyDisplayName(currentUserId: String): String {
     return if (isIdentityRevealed()) name else "Anonymous trader"
 }
 
+fun Trade.cashLabel(): String = "$" + "%,d".format(cashAmount)
+
 /**
- * One-line summary of the offered items, used to headline a trade card while
- * the proposer's identity is still hidden.
+ * One-line summary of what is on offer (items and/or cash), used to headline
+ * a trade card while the proposer's identity is still hidden.
  */
 fun Trade.offeredItemsSummary(): String {
-    val first = offeredItems.firstOrNull()?.description?.takeIf { it.isNotBlank() }
-        ?: return if (offeredItems.size == 1) "1 item" else "${offeredItems.size} items"
-    val rest = offeredItems.size - 1
-    return if (rest > 0) "$first + $rest more" else first
+    val itemsPart = when {
+        offeredItems.isEmpty() -> null
+        else -> {
+            val first = offeredItems.first().description.takeIf { it.isNotBlank() }
+            val rest = offeredItems.size - 1
+            when {
+                first == null && offeredItems.size == 1 -> "1 item"
+                first == null -> "${offeredItems.size} items"
+                rest > 0 -> "$first + $rest more"
+                else -> first
+            }
+        }
+    }
+    val cashPart = if (cashAmount > 0) "${cashLabel()} cash" else null
+    return listOfNotNull(itemsPart, cashPart).joinToString(" + ").ifEmpty { "No items" }
 }
