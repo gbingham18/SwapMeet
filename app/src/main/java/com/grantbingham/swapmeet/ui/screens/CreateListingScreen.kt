@@ -118,17 +118,28 @@ fun CreateListingScreen(
         }
     }
 
-    var oversizedVideoRejected by remember { mutableStateOf(false) }
+    var videoRejectionMessage by remember { mutableStateOf<String?>(null) }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 5),
         onResult = { uris ->
-            val (tooLarge, accepted) = uris.partition { uri ->
-                val mimeType = context.contentResolver.getType(uri)
-                mimeType?.startsWith("video/") == true &&
-                    StorageRepository.mediaSizeBytes(context, uri) > StorageRepository.MAX_VIDEO_BYTES
+            val videos = uris.filter { uri ->
+                context.contentResolver.getType(uri)?.startsWith("video/") == true
             }
-            if (tooLarge.isNotEmpty()) oversizedVideoRejected = true
+            val tooLong = videos.filter { uri -> StorageRepository.isVideoTooLong(context, uri) }
+            val tooLarge = (videos - tooLong).filter { uri ->
+                StorageRepository.mediaSizeBytes(context, uri) > StorageRepository.MAX_VIDEO_BYTES
+            }
+            // Length is the limit users are told about; the size cap only bites
+            // on short clips recorded at very high quality (e.g. 4K).
+            if (tooLong.isNotEmpty()) {
+                videoRejectionMessage =
+                    "Videos must be ${StorageRepository.MAX_VIDEO_SECONDS} seconds or shorter."
+            } else if (tooLarge.isNotEmpty()) {
+                videoRejectionMessage =
+                    "That video's quality is too high to upload. Try recording at a lower resolution."
+            }
+            val accepted = uris - tooLong - tooLarge
             photoUris = (photoUris + accepted.map { it.toString() }).take(5)
         },
     )
@@ -137,12 +148,11 @@ fun CreateListingScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
 
-    LaunchedEffect(oversizedVideoRejected) {
-        if (oversizedVideoRejected) {
-            snackbarHostState.showSnackbar(
-                message = "Videos must be 100 MB or smaller.",
-            )
-            oversizedVideoRejected = false
+    LaunchedEffect(videoRejectionMessage) {
+        val rejection = videoRejectionMessage
+        if (rejection != null) {
+            snackbarHostState.showSnackbar(message = rejection)
+            videoRejectionMessage = null
         }
     }
 

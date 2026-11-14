@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.webkit.MimeTypeMap
 import androidx.exifinterface.media.ExifInterface
@@ -29,14 +30,18 @@ class StorageRepository {
     }
 
     // Videos can't go through the bitmap compressor, so they upload as-is.
-    // Size is capped here and again in storage.rules; the picker also checks
-    // before accepting so users get feedback before a doomed upload starts.
+    // Users are told a length limit; the size cap (here and in storage.rules)
+    // is a backstop. The picker runs both checks before accepting so users get
+    // feedback before a doomed upload starts.
     private suspend fun uploadVideo(
         context: Context,
         uri: Uri,
         path: String,
         mimeType: String,
     ): String {
+        if (isVideoTooLong(context, uri)) {
+            throw IllegalArgumentException("Video exceeds $MAX_VIDEO_SECONDS second limit")
+        }
         val size = mediaSizeBytes(context, uri)
         if (size > MAX_VIDEO_BYTES) {
             throw IllegalArgumentException("Video exceeds ${MAX_VIDEO_BYTES / (1024 * 1024)} MB limit")
@@ -148,5 +153,30 @@ class StorageRepository {
             return context.contentResolver.openAssetFileDescriptor(uri, "r")
                 ?.use { it.length } ?: -1L
         }
+
+        // The limit users are told about. A clip trimmed to "30 seconds" often
+        // reports a few hundred ms over, so anything under 31 s passes.
+        const val MAX_VIDEO_SECONDS = 30
+        private const val MAX_VIDEO_DURATION_MS = (MAX_VIDEO_SECONDS + 1) * 1000L - 1
+
+        // Returns -1 if the duration can't be read; the size cap still applies.
+        fun videoDurationMs(context: Context, uri: Uri): Long {
+            val retriever = MediaMetadataRetriever()
+            return try {
+                retriever.setDataSource(context, uri)
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                    ?.toLongOrNull() ?: -1L
+            } catch (_: Exception) {
+                -1L
+            } finally {
+                try {
+                    retriever.release()
+                } catch (_: Exception) {
+                }
+            }
+        }
+
+        fun isVideoTooLong(context: Context, uri: Uri): Boolean =
+            videoDurationMs(context, uri) > MAX_VIDEO_DURATION_MS
     }
 }

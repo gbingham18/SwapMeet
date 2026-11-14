@@ -14,8 +14,8 @@ service firebase.storage {
         && request.resource.contentType.matches('image/.*');
     }
 
-    // Videos upload uncompressed; the client rejects >100 MB at pick time
-    // and this is the server-side backstop.
+    // Videos upload uncompressed. The client enforces a 30-second length
+    // limit (and this size cap) at pick time; this is the server-side backstop.
     function validVideo() {
       return request.resource.size <= 100 * 1024 * 1024
         && request.resource.contentType.matches('video/.*');
