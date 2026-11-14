@@ -278,8 +278,23 @@ fun SwapMeetNavGraph(
             val route = backStackEntry.toRoute<ChatRoute>()
             val trade = tradeViewModel.getTradeById(route.tradeId)
             if (trade != null) {
+                val context = LocalContext.current
+                val isSendingAttachment by messageViewModel.isSendingAttachment.collectAsState()
+                var attachmentFailed by remember { mutableStateOf(false) }
+
+                LaunchedEffect(Unit) {
+                    messageViewModel.attachmentFailed.collect { attachmentFailed = true }
+                }
+
                 ChatScreen(
                     trade = trade,
+                    onSendAttachment = { uri ->
+                        messageViewModel.sendAttachment(context, route.tradeId, uri)
+                    },
+                    onShareContact = { messageViewModel.sendContact(route.tradeId) },
+                    isSendingAttachment = isSendingAttachment,
+                    attachmentFailed = attachmentFailed,
+                    onErrorShown = { attachmentFailed = false },
                     messagesFlow = messageViewModel.getMessages(route.tradeId),
                     onBack = { navController.popBackStack() },
                     onSendMessage = { text ->

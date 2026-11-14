@@ -293,7 +293,7 @@ private fun VideoPage(url: String, isCurrentPage: Boolean) {
 
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
-private fun InlineVideoPlayer(url: String) {
+internal fun InlineVideoPlayer(url: String) {
     val context = LocalContext.current
     val exoPlayer = remember(url) {
         ExoPlayer.Builder(context).build().apply {

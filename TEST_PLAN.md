@@ -112,6 +112,8 @@ Legend: ☐ not run · ✅ pass · ❌ fail (note the ticket/fix)
 | # | Test | Acceptance criteria |
 |---|------|---------------------|
 | 7.1 | ☐ A and B exchange messages | Messages appear on both devices in real time, correct bubbles/ordering; auto-scrolls to newest |
+| 7.1a | ☐ Send a photo, a video (≤ 30 s), and "Share my contact info" from the + button | Each appears on both devices; photo opens full-screen on tap; video plays on tap; contact card shows name, phone, email |
+| 7.1b | ☐ Try to send a video longer than 30 s | Rejected with "Videos must be 30 seconds or shorter." |
 | 7.2 | ☐ Message while recipient's app is backgrounded/killed | Push notification "Message from {name}"; tap deep-links into the chat |
 | 7.3 | ☐ **Complete** the trade (from chat menu or trade detail) | Rating dialog appears; rating updates the other user's profile average; trade → Completed and moves to Archive on both devices; B notified |
 | 7.4 | ☐ **Abandon** the trade | Trade → Abandoned, moves to Archive; chat input hidden on both devices |

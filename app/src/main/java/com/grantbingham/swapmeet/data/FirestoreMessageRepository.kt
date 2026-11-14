@@ -1,6 +1,7 @@
 package com.grantbingham.swapmeet.data
 
 import com.grantbingham.swapmeet.model.Message
+import com.grantbingham.swapmeet.model.MessageType
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
@@ -42,6 +43,13 @@ private fun DocumentSnapshot.toMessage(tradeId: String): Message? {
             senderName = getString("senderName") ?: "",
             text = getString("text") ?: "",
             timestamp = getLong("timestamp") ?: 0L,
+            type = getString("type")
+                ?.let { name -> MessageType.entries.find { it.name == name } }
+                ?: MessageType.Text,
+            mediaUrl = getString("mediaUrl"),
+            contactName = getString("contactName") ?: "",
+            contactPhone = getString("contactPhone") ?: "",
+            contactEmail = getString("contactEmail") ?: "",
         )
     } catch (e: Exception) {
         null
@@ -53,4 +61,9 @@ private fun Message.toFirestoreMap(): Map<String, Any?> = hashMapOf(
     "senderName" to senderName,
     "text" to text,
     "timestamp" to timestamp,
+    "type" to type.name,
+    "mediaUrl" to mediaUrl,
+    "contactName" to contactName,
+    "contactPhone" to contactPhone,
+    "contactEmail" to contactEmail,
 )

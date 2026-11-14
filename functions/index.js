@@ -103,6 +103,19 @@ exports.onTradeUpdated = onDocumentUpdated("trades/{tradeId}", async (event) => 
   );
 });
 
+function messagePreview(message) {
+  switch (message.type) {
+    case "Photo":
+      return "Sent a photo";
+    case "Video":
+      return "Sent a video";
+    case "Contact":
+      return "Shared their contact info";
+    default:
+      return message.text || "New message";
+  }
+}
+
 exports.onMessageCreated = onDocumentCreated(
   "trades/{tradeId}/messages/{messageId}",
   async (event) => {
@@ -122,7 +135,7 @@ exports.onMessageCreated = onDocumentCreated(
     await sendPushToUser(
       recipientId,
       `Message from ${senderName}`,
-      message.text || "New message",
+      messagePreview(message),
       { type: "chat", targetId: tradeId }
     );
   }

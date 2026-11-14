@@ -38,6 +38,12 @@ service firebase.storage {
       allow write: if signedIn() && validImage();
     }
 
+    // Photos and videos sent in a trade's chat.
+    match /chats/{tradeId}/{fileName} {
+      allow read: if signedIn();
+      allow write: if signedIn() && (validImage() || validVideo());
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }
