@@ -90,31 +90,6 @@ class TradeViewModel(
         }
     }
 
-    fun counterTrade(context: Context, counterOffer: Trade, originalTradeId: String) {
-        viewModelScope.launch {
-            _isSubmitting.value = true
-            try {
-                val path = "trades/${counterOffer.id}"
-                val updatedItems = counterOffer.offeredItems.map { item ->
-                    val uploadedUrls = storageRepository.uploadImages(
-                        context, item.photoUrls, path,
-                    )
-                    item.copy(photoUrls = uploadedUrls)
-                }
-                repository.addTrade(counterOffer.copy(
-                    offeredItems = updatedItems,
-                    createdAt = System.currentTimeMillis(),
-                ))
-                repository.updateTradeStatus(originalTradeId, TradeStatus.Countered)
-                _submitComplete.emit(true)
-            } catch (_: Exception) {
-                _submitComplete.emit(false)
-            } finally {
-                _isSubmitting.value = false
-            }
-        }
-    }
-
     fun acceptTrade(tradeId: String) {
         viewModelScope.launch {
             repository.updateTradeStatus(tradeId, TradeStatus.Accepted)

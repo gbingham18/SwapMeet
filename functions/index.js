@@ -58,20 +58,16 @@ exports.onTradeUpdated = onDocumentUpdated("trades/{tradeId}", async (event) => 
   let title;
   let body;
 
-  // Names stay hidden until a trade is accepted: only the Accepted and
-  // Completed notifications may identify the other party.
+  // Names stay hidden until the recipient opens a chat (status Accepted): only
+  // that notification and the Completed one may identify the other party.
   if (newStatus === "Accepted") {
     recipientUserId = after.proposerId;
-    title = "Trade Accepted";
-    body = `${after.recipientName} accepted your trade for ${after.targetListingTitle}`;
+    title = "New Message Thread";
+    body = `${after.recipientName} wants to talk about your offer for ${after.targetListingTitle}`;
   } else if (newStatus === "Declined") {
     recipientUserId = after.proposerId;
     title = "Trade Declined";
     body = `Your trade offer for ${after.targetListingTitle} was declined`;
-  } else if (newStatus === "Countered") {
-    recipientUserId = after.proposerId;
-    title = "Counter Offer";
-    body = `You received a counter offer for ${after.targetListingTitle}`;
   } else if (newStatus === "Cancelled") {
     recipientUserId = after.recipientId;
     title = "Trade Cancelled";

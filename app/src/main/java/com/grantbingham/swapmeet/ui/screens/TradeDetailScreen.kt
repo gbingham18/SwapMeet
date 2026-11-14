@@ -65,14 +65,13 @@ fun TradeDetailScreen(
     targetListing: Listing?,
     resolvedListings: Map<String, Listing>,
     onBack: () -> Unit,
-    onAccept: () -> Unit,
+    onMessage: () -> Unit,
     onDecline: () -> Unit,
     onComplete: () -> Unit,
     onAbandon: () -> Unit,
     onRate: (String, Float) -> Unit,
     modifier: Modifier = Modifier,
     onOpenChat: (() -> Unit)? = null,
-    onCounter: (() -> Unit)? = null,
     onCancel: (() -> Unit)? = null,
     currentUserId: String = com.grantbingham.swapmeet.data.UserSession.currentUserId,
 ) {
@@ -99,13 +98,12 @@ fun TradeDetailScreen(
                 trade = trade,
                 targetListing = targetListing,
                 resolvedListings = resolvedListings,
-                onAccept = onAccept,
+                onMessage = onMessage,
                 onDecline = onDecline,
                 onComplete = onComplete,
                 onAbandon = onAbandon,
                 onRate = onRate,
                 onOpenChat = onOpenChat,
-                onCounter = onCounter,
                 onCancel = onCancel,
                 currentUserId = currentUserId,
                 modifier = Modifier.padding(innerPadding),
@@ -124,14 +122,13 @@ fun TradeDetailContent(
     trade: Trade,
     targetListing: Listing?,
     resolvedListings: Map<String, Listing>,
-    onAccept: () -> Unit,
+    onMessage: () -> Unit,
     onDecline: () -> Unit,
     onComplete: () -> Unit,
     onAbandon: () -> Unit,
     onRate: (String, Float) -> Unit,
     modifier: Modifier = Modifier,
     onOpenChat: (() -> Unit)? = null,
-    onCounter: (() -> Unit)? = null,
     onCancel: (() -> Unit)? = null,
     currentUserId: String = com.grantbingham.swapmeet.data.UserSession.currentUserId,
 ) {
@@ -170,7 +167,7 @@ fun TradeDetailContent(
         AlertDialog(
             onDismissRequest = { showCancelDialog = false },
             title = { Text(text = "Cancel Trade") },
-            text = { Text(text = "Cancel this trade offer? The other trader will no longer be able to accept it.") },
+            text = { Text(text = "Cancel this trade offer? The other trader will no longer be able to respond to it.") },
             confirmButton = {
                 TextButton(onClick = {
                     showCancelDialog = false
@@ -374,17 +371,20 @@ fun TradeDetailContent(
                                             modifier = Modifier.weight(1f),
                                             content = { Text(text = "Decline") }
                                         )
-                                        if (onCounter != null) {
-                                            OutlinedButton(
-                                                onClick = onCounter,
-                                                modifier = Modifier.weight(1f),
-                                                content = { Text(text = "Counter") }
-                                            )
-                                        }
+                                        // No accept or counter step: the recipient
+                                        // either declines or opens a chat, and the
+                                        // deal is worked out there.
                                         Button(
-                                            onClick = onAccept,
+                                            onClick = onMessage,
                                             modifier = Modifier.weight(1f),
-                                            content = { Text(text = "Accept") }
+                                            content = {
+                                                Icon(
+                                                    imageVector = Icons.AutoMirrored.Filled.Chat,
+                                                    contentDescription = null,
+                                                )
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text(text = "Message")
+                                            }
                                         )
                                     }
                                 )
@@ -531,31 +531,11 @@ fun TradeDetailPendingPreview() {
             targetListing = previewCoiloverListing,
             resolvedListings = previewResolvedListings,
             onBack = {},
-            onAccept = {},
+            onMessage = {},
             onDecline = {},
             onComplete = {},
             onAbandon = {},
             onRate = { _, _ -> },
-            currentUserId = "user1",
-        )
-    }
-}
-
-@Preview(showBackground = true, showSystemUi = true)
-@Composable
-fun TradeDetailCounterPreview() {
-    SwapMeetTheme {
-        TradeDetailScreen(
-            trade = previewPendingTrade,
-            targetListing = previewCoiloverListing,
-            resolvedListings = previewResolvedListings,
-            onBack = {},
-            onAccept = {},
-            onDecline = {},
-            onComplete = {},
-            onAbandon = {},
-            onRate = { _, _ -> },
-            onCounter = {},
             currentUserId = "user1",
         )
     }
@@ -570,7 +550,7 @@ fun TradeDetailAcceptedPreview() {
             targetListing = previewCoiloverListing,
             resolvedListings = previewResolvedListings,
             onBack = {},
-            onAccept = {},
+            onMessage = {},
             onDecline = {},
             onComplete = {},
             onAbandon = {},

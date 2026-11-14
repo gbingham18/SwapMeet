@@ -277,7 +277,7 @@ private fun TradeCard(
 fun TradeStatusBadge(status: TradeStatus) {
     val label = when (status) {
         TradeStatus.Pending -> "Pending"
-        TradeStatus.Accepted -> "Accepted"
+        TradeStatus.Accepted -> "In discussion"
         TradeStatus.Declined -> "Declined"
         TradeStatus.Countered -> "Countered"
         TradeStatus.Cancelled -> "Cancelled"

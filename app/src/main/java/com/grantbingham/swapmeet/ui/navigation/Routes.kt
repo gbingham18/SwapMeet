@@ -12,5 +12,4 @@ import kotlinx.serialization.Serializable
 @Serializable data class EditListingRoute(val listingId: String)
 @Serializable data class ProposeTradeRoute(val listingId: String)
 @Serializable data class TradeDetailRoute(val tradeId: String)
-@Serializable data class CounterOfferRoute(val tradeId: String)
 @Serializable data class ChatRoute(val tradeId: String)

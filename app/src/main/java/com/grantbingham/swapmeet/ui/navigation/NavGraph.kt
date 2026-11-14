@@ -16,7 +16,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.grantbingham.swapmeet.ui.screens.BrowseScreen
 import com.grantbingham.swapmeet.ui.screens.ChatScreen
-import com.grantbingham.swapmeet.ui.screens.CounterOfferScreen
 import com.grantbingham.swapmeet.ui.screens.CreateListingScreen
 import com.grantbingham.swapmeet.ui.screens.ListingDetailScreen
 import com.grantbingham.swapmeet.ui.screens.ListingsScreen
@@ -217,7 +216,9 @@ fun SwapMeetNavGraph(
                     targetListing = targetListing,
                     resolvedListings = resolvedListings,
                     onBack = { navController.popBackStack() },
-                    onAccept = {
+                    // "Message" is the only way forward on an offer: it moves the
+                    // trade into discussion (stored as Accepted) and opens the chat.
+                    onMessage = {
                         tradeViewModel.acceptTrade(trade.id)
                         navController.popBackStack()
                         navController.navigate(ChatRoute(trade.id))
@@ -240,17 +241,6 @@ fun SwapMeetNavGraph(
                     onOpenChat = {
                         navController.navigate(ChatRoute(trade.id))
                     },
-                    // A counter can only be countered by accept/decline: one round,
-                    // so the Counter action is hidden on trades that are themselves counters.
-                    onCounter = if (
-                        isRecipient &&
-                        trade.status == com.grantbingham.swapmeet.model.TradeStatus.Pending &&
-                        trade.parentTradeId == null
-                    ) {
-                        { navController.navigate(CounterOfferRoute(trade.id)) }
-                    } else {
-                        null
-                    },
                     onCancel = if (
                         !isRecipient &&
                         trade.status == com.grantbingham.swapmeet.model.TradeStatus.Pending
@@ -262,52 +252,6 @@ fun SwapMeetNavGraph(
                     } else {
                         null
                     },
-                )
-            } else {
-                LaunchedEffect(Unit) { navController.popBackStack() }
-            }
-        }
-        composable<CounterOfferRoute> { backStackEntry ->
-            val route = backStackEntry.toRoute<CounterOfferRoute>()
-            val originalTrade = tradeViewModel.getTradeById(route.tradeId)
-            if (originalTrade != null) {
-                val context = LocalContext.current
-                val isSubmitting by tradeViewModel.isSubmitting.collectAsState()
-                val targetListing = listingsViewModel.getListingById(originalTrade.targetListingId)
-                    ?: browseViewModel.getListingById(originalTrade.targetListingId)
-                val resolvedListings = originalTrade.offeredItems
-                    .mapNotNull { item -> item.listingId }
-                    .distinct()
-                    .mapNotNull { id ->
-                        val listing = listingsViewModel.getListingById(id)
-                            ?: browseViewModel.getListingById(id)
-                        if (listing != null) id to listing else null
-                    }
-                    .toMap()
-
-                var submitFailed by remember { mutableStateOf(false) }
-
-                LaunchedEffect(Unit) {
-                    tradeViewModel.submitComplete.collect { success ->
-                        if (success) {
-                            navController.popBackStack()
-                        } else {
-                            submitFailed = true
-                        }
-                    }
-                }
-
-                CounterOfferScreen(
-                    originalTrade = originalTrade,
-                    targetListing = targetListing,
-                    resolvedListings = resolvedListings,
-                    onBack = { navController.popBackStack() },
-                    onSubmit = { counterTrade ->
-                        tradeViewModel.counterTrade(context, counterTrade, originalTrade.id)
-                    },
-                    isSubmitting = isSubmitting,
-                    submitFailed = submitFailed,
-                    onErrorShown = { submitFailed = false },
                 )
             } else {
                 LaunchedEffect(Unit) { navController.popBackStack() }

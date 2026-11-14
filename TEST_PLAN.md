@@ -101,10 +101,8 @@ Legend: ☐ not run · ✅ pass · ❌ fail (note the ticket/fix)
 | 6.2 | ☐ B taps the notification | App opens deep-linked to the trade (test with app in background AND fully killed) |
 | 6.3 | ☐ B opens trade detail | Sees target item, all offered items incl. the unlisted photo, and A's message |
 | 6.4 | ☐ B **declines** | Status → Declined on both devices; A notified; trade moves to Archive; no chat possible |
-| 6.5 | ☐ B **accepts** | B lands in chat; A notified; status Accepted on both devices |
-| 6.6 | ☐ B **counters** with different items + a "what else do you want" message | Original trade → Countered; A receives the counter in Incoming with the message tag; A notified |
-| 6.7 | ☐ A accepts the counter | Chat opens between A and B on the counter trade |
-| 6.8 | ☐ A opens the original (now Countered) trade | **Known gap:** detail shows no actions for Countered trades — verify it at least reads clearly as superseded |
+| 6.5 | ☐ B taps **Message** (there is no Accept or Counter button) | B lands in chat; A notified ("wants to talk about your offer"); status shows "In discussion" on both devices; names revealed to both |
+| 6.7 | ☐ Open a counter offer created before counters were removed (if any exist) | Still loads; recipient sees Decline / Message |
 | 6.9 | ☐ Trade tab badge | Pending-incoming count shows on the bottom-nav Trade tab and clears appropriately |
 | 6.10 | ☐ Outgoing trade with no response | **Known gap:** spec calls for delete-on-outgoing; not implemented (no UI or repo method). Decide: build it or cut it from the beta scope note |
 

@@ -17,8 +17,8 @@ class FirestoreTradeRepository : TradeRepository {
     @Volatile
     private var cache: List<Trade> = emptyList()
 
-    // Countered offers are excluded everywhere: a counter supersedes its parent,
-    // so only the head of a negotiation chain appears in the lists.
+    // Counter offers can no longer be created, but older data still has them:
+    // a Countered trade was superseded by its counter, so it stays hidden.
     private val activeStatuses = setOf(TradeStatus.Pending, TradeStatus.Accepted)
 
     private fun allUserTrades(userId: String): Flow<List<Trade>> = callbackFlow {
