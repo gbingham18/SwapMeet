@@ -89,14 +89,13 @@ fun ProposeTradeScreen(
     var selectedIds by rememberSaveable { mutableStateOf(listOf<String>()) }
     var message by rememberSaveable { mutableStateOf("") }
     var unlistedPhotoUri by rememberSaveable { mutableStateOf<String?>(null) }
-    var unlistedDescription by rememberSaveable { mutableStateOf("") }
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
         onResult = { uri -> uri?.let { unlistedPhotoUri = it.toString() } },
     )
 
-    val hasUnlistedItem = unlistedPhotoUri != null || unlistedDescription.isNotBlank()
+    val hasUnlistedItem = unlistedPhotoUri != null
     val isValid = selectedIds.isNotEmpty() || hasUnlistedItem
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -149,7 +148,7 @@ fun ProposeTradeScreen(
                                     TradeItem(
                                         listingId = null,
                                         photoUrls = listOfNotNull(unlistedPhotoUri),
-                                        description = unlistedDescription,
+                                        description = "",
                                     )
                                 )
                             }
@@ -316,13 +315,6 @@ fun ProposeTradeScreen(
                                 )
                             }
                         }
-                    )
-                    OutlinedTextField(
-                        value = unlistedDescription,
-                        onValueChange = { unlistedDescription = it },
-                        label = { Text(text = "Brief description") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
                     )
 
                     HorizontalDivider()

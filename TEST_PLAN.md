@@ -97,7 +97,7 @@ Legend: ☐ not run · ✅ pass · ❌ fail (note the ticket/fix)
 
 | # | Test | Acceptance criteria |
 |---|------|---------------------|
-| 6.1 | ☐ A proposes a trade with 2 listed items + 1 unlisted item (photo + description) + message | Appears in A's Outgoing and B's Incoming within seconds; B gets a push notification |
+| 6.1 | ☐ A proposes a trade with 2 listed items + 1 unlisted item (photo) + message | Appears in A's Outgoing and B's Incoming within seconds; B gets a push notification |
 | 6.2 | ☐ B taps the notification | App opens deep-linked to the trade (test with app in background AND fully killed) |
 | 6.3 | ☐ B opens trade detail | Sees target item, all offered items incl. the unlisted photo, and A's message |
 | 6.4 | ☐ B **declines** | Status → Declined on both devices; A notified; trade moves to Archive; no chat possible |
