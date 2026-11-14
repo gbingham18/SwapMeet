@@ -65,6 +65,7 @@ import coil3.compose.AsyncImage
 import com.grantbingham.swapmeet.R
 import com.grantbingham.swapmeet.model.Condition
 import com.grantbingham.swapmeet.model.Listing
+import com.grantbingham.swapmeet.model.User
 import com.grantbingham.swapmeet.ui.previews.previewCoiloverListing
 import com.grantbingham.swapmeet.ui.theme.SwapMeetTheme
 
@@ -76,6 +77,9 @@ fun ListingDetailScreen(
     modifier: Modifier = Modifier,
     onProposeTrade: (() -> Unit)? = null,
     onEdit: (() -> Unit)? = null,
+    // The owner's live rating and completed-trade count. Null while loading
+    // (or in previews), when the copies stored on the listing are shown.
+    ownerStats: User? = null,
 ) {
     Scaffold(
         topBar = {
@@ -151,8 +155,8 @@ fun ListingDetailScreen(
                     }
 
                     StatsRow(
-                        rating = listing.rating,
-                        tradeCount = listing.tradeCount,
+                        rating = ownerStats?.rating ?: listing.rating,
+                        tradeCount = ownerStats?.tradeCount ?: listing.tradeCount,
                         views = listing.views,
                     )
 

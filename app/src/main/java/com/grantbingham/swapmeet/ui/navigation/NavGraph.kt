@@ -5,7 +5,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -14,6 +16,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.grantbingham.swapmeet.model.User
 import com.grantbingham.swapmeet.ui.screens.BrowseScreen
 import com.grantbingham.swapmeet.ui.screens.ChatScreen
 import com.grantbingham.swapmeet.ui.screens.CreateListingScreen
@@ -136,8 +139,22 @@ fun SwapMeetNavGraph(
                 ?: browseViewModel.getListingById(route.listingId)
             if (listing != null) {
                 val isOwn = listing.ownerId == com.grantbingham.swapmeet.data.UserSession.currentUserId
+                val ownerStats by produceState<User?>(initialValue = null, key1 = listing.ownerId) {
+                    value = com.grantbingham.swapmeet.data.UserSession.getUserStats(listing.ownerId)
+                }
+                // Count one view per visit by someone other than the owner. The
+                // saved flag keeps it from counting again when the viewer comes
+                // back from the Propose Trade screen.
+                var viewRecorded by rememberSaveable { mutableStateOf(false) }
+                LaunchedEffect(listing.id) {
+                    if (!isOwn && !viewRecorded) {
+                        viewRecorded = true
+                        listingsViewModel.recordView(listing.id)
+                    }
+                }
                 ListingDetailScreen(
                     listing = listing,
+                    ownerStats = ownerStats,
                     onBack = { navController.popBackStack() },
                     onProposeTrade = if (!isOwn) {
                         { navController.navigate(ProposeTradeRoute(listing.id)) }

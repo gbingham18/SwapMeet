@@ -13,6 +13,7 @@ interface ListingsRepository {
     suspend fun addListing(listing: Listing)
     suspend fun updateListing(listing: Listing)
     suspend fun removeListing(id: String)
+    suspend fun recordView(id: String)
 }
 
 class InMemoryListingsRepository(
@@ -43,5 +44,11 @@ class InMemoryListingsRepository(
 
     override suspend fun removeListing(id: String) {
         _listings.value = _listings.value.filter { it.id != id }
+    }
+
+    override suspend fun recordView(id: String) {
+        _browseListings.value = _browseListings.value.map {
+            if (it.id == id) it.copy(views = it.views + 1) else it
+        }
     }
 }

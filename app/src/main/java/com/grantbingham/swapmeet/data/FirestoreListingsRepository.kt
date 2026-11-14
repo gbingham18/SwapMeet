@@ -3,6 +3,7 @@ package com.grantbingham.swapmeet.data
 import com.grantbingham.swapmeet.model.Condition
 import com.grantbingham.swapmeet.model.Listing
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
@@ -59,12 +60,19 @@ class FirestoreListingsRepository : ListingsRepository {
         collection.document(listing.id).set(listing.toFirestoreMap()).await()
     }
 
+    // The view counter is bumped by other users while the owner has the edit
+    // form open, so an edit must not write back its stale copy of it.
     override suspend fun updateListing(listing: Listing) {
-        collection.document(listing.id).set(listing.toFirestoreMap()).await()
+        collection.document(listing.id).update(listing.toFirestoreMap() - "views").await()
     }
 
     override suspend fun removeListing(id: String) {
         collection.document(id).delete().await()
+    }
+
+    // firestore.rules lets a non-owner change only this field, by exactly +1.
+    override suspend fun recordView(id: String) {
+        collection.document(id).update("views", FieldValue.increment(1)).await()
     }
 }
 

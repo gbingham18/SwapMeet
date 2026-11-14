@@ -104,6 +104,16 @@ class ListingsViewModel(
         }
     }
 
+    // Best effort: a missed view count is not worth surfacing to the viewer.
+    fun recordView(id: String) {
+        viewModelScope.launch {
+            try {
+                repository.recordView(id)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     fun removeListing(id: String) {
         viewModelScope.launch {
             val listing = repository.getListingById(id)

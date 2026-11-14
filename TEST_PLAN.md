@@ -91,7 +91,7 @@ Legend: ☐ not run · ✅ pass · ❌ fail (note the ticket/fix)
 | 5.1 | ☐ Open a listing with multiple photos | Carousel swipes left/right; page counter correct |
 | 5.2 | ☐ Detail shows condition, description, "looking to trade for", location | All fields render; long description scrolls; Propose Trade button stays pinned at bottom |
 | 5.3 | ☐ Open your **own** listing from Browse | No Propose Trade button; Edit action available instead |
-| 5.4 | ☐ Stats row (rating / trades / views) | **Known gap:** these are never updated by any flow and will show 0 — decide to hide or wire up before beta so the client doesn't flag it as broken |
+| 5.4 | ☐ Stats row (rating / trades / views) | Rating is the owner's current average; Trades is the owner's completed-trade count (goes up by 1 for both traders when a trade is completed); Views goes up by 1 each time another user opens the listing, not when the owner does |
 
 ## 6. Trade flow (two devices: A = proposer, B = recipient)
 

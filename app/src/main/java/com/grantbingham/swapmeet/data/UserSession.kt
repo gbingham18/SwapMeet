@@ -59,6 +59,8 @@ object UserSession {
     suspend fun changePassword(currentPassword: String, newPassword: String): Result<Unit> =
         repository.changePassword(currentPassword, newPassword)
 
+    suspend fun getUserStats(userId: String): User? = repository.getUserStats(userId)
+
     fun rateUser(userId: String, rating: Float) {
         scope.launch {
             repository.rateUser(userId, rating)

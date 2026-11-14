@@ -35,6 +35,7 @@ class UserRepository {
                             phone = doc.getString("phone") ?: "",
                             rating = doc.getDouble("rating")?.toFloat() ?: 0f,
                             totalRatings = doc.getLong("totalRatings")?.toInt() ?: 0,
+                            tradeCount = doc.getLong("tradeCount")?.toInt() ?: 0,
                             photoUrl = doc.getString("photoUrl"),
                         )
                         _authState.value = AuthState.SignedIn(user)
@@ -80,6 +81,7 @@ class UserRepository {
                 phone = doc.getString("phone") ?: "",
                 rating = doc.getDouble("rating")?.toFloat() ?: 0f,
                 totalRatings = doc.getLong("totalRatings")?.toInt() ?: 0,
+                tradeCount = doc.getLong("tradeCount")?.toInt() ?: 0,
                 photoUrl = doc.getString("photoUrl"),
             )
             _authState.value = AuthState.SignedIn(user)
@@ -161,6 +163,26 @@ class UserRepository {
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
+        }
+    }
+
+    // Another user's public stats (rating, completed trades), read live so a
+    // listing always shows its owner's current numbers.
+    suspend fun getUserStats(userId: String): User? {
+        return try {
+            val doc = usersCollection.document(userId).get().await()
+            if (!doc.exists()) return null
+            User(
+                id = userId,
+                name = doc.getString("name") ?: "",
+                email = "",
+                phone = "",
+                rating = doc.getDouble("rating")?.toFloat() ?: 0f,
+                totalRatings = doc.getLong("totalRatings")?.toInt() ?: 0,
+                tradeCount = doc.getLong("tradeCount")?.toInt() ?: 0,
+            )
+        } catch (e: Exception) {
+            null
         }
     }
 

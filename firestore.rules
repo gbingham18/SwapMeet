@@ -23,9 +23,14 @@ service cloud.firestore {
     match /listings/{listingId} {
       allow read: if signedIn();
       allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid;
-      allow update: if signedIn()
-        && resource.data.ownerId == request.auth.uid
-        && request.resource.data.ownerId == resource.data.ownerId;
+      // Owners may edit their listing. Anyone else may only bump the view
+      // counter, and only by one per write.
+      allow update: if signedIn() && (
+        (resource.data.ownerId == request.auth.uid
+          && request.resource.data.ownerId == resource.data.ownerId)
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views'])
+          && request.resource.data.views == resource.data.views + 1)
+      );
       allow delete: if signedIn() && resource.data.ownerId == request.auth.uid;
     }
 

@@ -1,6 +1,6 @@
 const { onDocumentCreated, onDocumentUpdated } = require("firebase-functions/v2/firestore");
 const { initializeApp } = require("firebase-admin/app");
-const { getFirestore } = require("firebase-admin/firestore");
+const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
 
 initializeApp();
@@ -57,6 +57,19 @@ exports.onTradeUpdated = onDocumentUpdated("trades/{tradeId}", async (event) => 
   let recipientUserId;
   let title;
   let body;
+
+  // Keep each trader's completed-trade count (shown on their listings) in
+  // step. Clients can't write another user's doc, so it is done here.
+  if (newStatus === "Completed") {
+    await Promise.all(
+      [after.proposerId, after.recipientId].filter(Boolean).map((uid) =>
+        db.collection("users").doc(uid).set(
+          { tradeCount: FieldValue.increment(1) },
+          { merge: true }
+        )
+      )
+    );
+  }
 
   // Names stay hidden until the recipient opens a chat (status Accepted): only
   // that notification and the Completed one may identify the other party.
