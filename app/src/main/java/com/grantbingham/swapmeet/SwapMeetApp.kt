@@ -1,5 +1,8 @@
 package com.grantbingham.swapmeet
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.List
@@ -99,7 +102,16 @@ fun SwapMeetApp() {
         content = { innerPadding ->
             SwapMeetNavGraph(
                 navController = navController,
-                modifier = Modifier.padding(innerPadding),
+                // The app draws edge-to-edge, so the window no longer resizes for
+                // the keyboard on its own. imePadding shrinks every screen above
+                // the keyboard; consuming the bottom bar's share first stops that
+                // height being counted twice.
+                modifier = Modifier
+                    .padding(innerPadding)
+                    .consumeWindowInsets(
+                        PaddingValues(bottom = innerPadding.calculateBottomPadding()),
+                    )
+                    .imePadding(),
                 tradeViewModel = tradeViewModel,
             )
         }
