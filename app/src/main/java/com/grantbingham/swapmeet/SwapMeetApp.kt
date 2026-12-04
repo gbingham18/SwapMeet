@@ -19,11 +19,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.grantbingham.swapmeet.ui.navigation.BrowseRoute
@@ -48,6 +49,30 @@ val topLevelRoutes = listOf(
     TopLevelRoute("Profile", ProfileRoute, Icons.Default.Person),
 )
 
+// The tab that owns the screen currently showing. Browse is the start
+// destination and sits under every other tab's screens, so it is only the
+// current tab when no other tab root is on the back stack.
+private fun NavController.currentTabRoute(): Any {
+    // The bottom bar is composed before NavHost has set the graph, and the
+    // back stack can't be queried until then.
+    if (currentBackStackEntry == null) return BrowseRoute
+    return topLevelRoutes
+        .map(transform = { it.route })
+        .lastOrNull(predicate = { it != BrowseRoute && isOnBackStack(it) })
+        ?: BrowseRoute
+}
+
+// getBackStackEntry throws when the route isn't on the back stack; there is
+// no public query that returns null instead.
+private fun NavController.isOnBackStack(route: Any): Boolean {
+    return try {
+        getBackStackEntry(route)
+        true
+    } catch (_: IllegalArgumentException) {
+        false
+    }
+}
+
 @Composable
 fun SwapMeetApp() {
     val navController = rememberNavController()
@@ -59,7 +84,12 @@ fun SwapMeetApp() {
         bottomBar = {
             NavigationBar {
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
-                val currentDestination = navBackStackEntry?.destination
+                // Keyed on the current entry so the highlighted tab is worked
+                // out again after every navigation.
+                val currentTabRoute = remember(
+                    navBackStackEntry,
+                    calculation = { navController.currentTabRoute() },
+                )
                 topLevelRoutes.forEach { topLevelRoute ->
                     val isTradeTab = topLevelRoute.route == TradeRoute
                     NavigationBarItem(
@@ -78,22 +108,32 @@ fun SwapMeetApp() {
                             }
                         },
                         label = { Text(topLevelRoute.label) },
-                        selected = currentDestination?.hasRoute(topLevelRoute.route::class) == true,
+                        selected = topLevelRoute.route == currentTabRoute,
                         onClick = {
-                            navController.navigate(topLevelRoute.route) {
-                                popUpTo(navController.graph.startDestinationId) {
-                                    saveState = true
-                                }
-                                launchSingleTop = true
-                                restoreState = true
+                            if (topLevelRoute.route == navController.currentTabRoute()) {
+                                // Tapping the tab you're already in goes back to
+                                // its root, closing any detail screens.
+                                navController.popBackStack(
+                                    route = topLevelRoute.route,
+                                    inclusive = false,
+                                )
+                            } else {
+                                // Switching tabs saves the screens stacked on the
+                                // tab being left and restores the ones on the tab
+                                // being opened, so an open chat is still open
+                                // when you come back to Trade.
+                                navController.navigate(
+                                    route = topLevelRoute.route,
+                                    builder = {
+                                        popUpTo(
+                                            id = navController.graph.startDestinationId,
+                                            popUpToBuilder = { saveState = true },
+                                        )
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    },
+                                )
                             }
-                            // restoreState brings back any detail screens that were
-                            // stacked on this tab; a tab tap should always land on
-                            // the tab's root, so pop anything above it.
-                            navController.popBackStack(
-                                route = topLevelRoute.route,
-                                inclusive = false,
-                            )
                         }
                     )
                 }
