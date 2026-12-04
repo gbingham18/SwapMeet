@@ -33,6 +33,35 @@
           ]
         }
       }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:217787498709:android:949d9d2f7bb623f42ee25c",
+        "android_client_info": {
+          "package_name": "com.grantbingham.swapmeet"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "217787498709-00rm8n1q84veh0890s6t6216ar0d62aa.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB4YjbhDA32nOpYXw0Gr8QOnxrulpP7h0k"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "217787498709-00rm8n1q84veh0890s6t6216ar0d62aa.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
     }
   ],
   "configuration_version": "1"

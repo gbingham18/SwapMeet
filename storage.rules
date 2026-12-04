@@ -1,0 +1,51 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // Client compresses to <=1024px JPEG (~a few hundred KB); 5 MB is a
+    // generous ceiling that still blocks abuse.
+    function validImage() {
+      return request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    // Videos upload uncompressed. The client enforces a 30-second length
+    // limit (and this size cap) at pick time; this is the server-side backstop.
+    function validVideo() {
+      return request.resource.size <= 100 * 1024 * 1024
+        && request.resource.contentType.matches('video/.*');
+    }
+
+    match /avatars/{fileName} {
+      allow read: if signedIn();
+      allow write: if signedIn() && validImage();
+      allow delete: if signedIn();
+    }
+
+    match /listings/{userId}/{fileName} {
+      allow read: if signedIn();
+      allow write: if signedIn() && request.auth.uid == userId && (validImage() || validVideo());
+      allow delete: if signedIn() && request.auth.uid == userId;
+    }
+
+    match /trades/{tradeId}/{fileName} {
+      allow read: if signedIn();
+      allow write: if signedIn() && validImage();
+    }
+
+    // Photos and videos sent in a trade's chat.
+    match /chats/{tradeId}/{fileName} {
+      allow read: if signedIn();
+      allow write: if signedIn() && (validImage() || validVideo());
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
